@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
+             x:Class="PoorMansHSM.Maui.ScanCipherPage"
+             Title="Scan QR Code">
+    
+    <Grid>
+        <zxing:CameraBarcodeReaderView 
+            x:Name="CameraView"
+            IsDetecting="True"
+            BarcodesDetected="OnBarcodesDetected" />
+        
+        <VerticalStackLayout 
+            VerticalOptions="End" 
+            HorizontalOptions="Center"
+            Padding="20"
+            Spacing="10">
+            
+            <Frame BackgroundColor="#80000000" 
+                   Padding="20" 
+                   CornerRadius="10">
+                <Label 
+                    Text="Position the QR code within the frame"
+                    TextColor="White"
+                    HorizontalTextAlignment="Center"
+                    FontSize="16" />
+            </Frame>
+            
+            <Button 
+                x:Name="CancelBtn"
+                Text="Cancel"
+                Clicked="OnCancelClicked"
+                BackgroundColor="#D13438"
+                TextColor="White"
+                WidthRequest="150" />
+        </VerticalStackLayout>
+    </Grid>
+    
+</ContentPage>
