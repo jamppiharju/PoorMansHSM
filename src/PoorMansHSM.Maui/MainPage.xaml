@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="PoorMansHSM.Maui.MainPage"
+             Title="Poor Man's HSM">
+			 
+    <ScrollView>
+        <VerticalStackLayout 
+            Spacing="20" 
+            Padding="30" 
+            VerticalOptions="Start">
+
+            <Label 
+                Text="Poor Man's HSM"
+                SemanticProperties.HeadingLevel="Level1"
+                FontSize="32"
+                FontAttributes="Bold"
+                HorizontalOptions="Center" 
+                Margin="0,20,0,10"/>
+            
+            <Label 
+                Text="Hardware Security Module on Android"
+                SemanticProperties.HeadingLevel="Level2"
+                FontSize="16"
+                HorizontalOptions="Center"
+                Margin="0,0,0,30" />
+
+            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Key Management" FontSize="20" FontAttributes="Bold" />
+                    
+                    <Entry x:Name="KeyAliasEntry" 
+                           Placeholder="Enter key alias" 
+                           FontSize="16" />
+                    
+                    <Button x:Name="GenerateKeyBtn"
+                            Text="Generate Key Pair"
+                            Clicked="OnGenerateKeyClicked"
+                            BackgroundColor="#0078D4"
+                            TextColor="White" />
+                    
+                    <Button x:Name="ListKeysBtn"
+                            Text="List All Keys"
+                            Clicked="OnListKeysClicked"
+                            BackgroundColor="#107C10"
+                            TextColor="White" />
+                </VerticalStackLayout>
+            </Frame>
+
+            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Decrypt Cipher" FontSize="20" FontAttributes="Bold" />
+                    
+                    <Button x:Name="ScanQRBtn"
+                            Text="Scan QR Code"
+                            Clicked="OnScanQRClicked"
+                            BackgroundColor="#5E2D79"
+                            TextColor="White" />
+                    
+                    <Editor x:Name="CipherTextEditor"
+                            Placeholder="Or paste encrypted data here"
+                            HeightRequest="100"
+                            FontSize="14" />
+                    
+                    <Button x:Name="DecryptBtn"
+                            Text="Decrypt"
+                            Clicked="OnDecryptClicked"
+                            BackgroundColor="#D83B01"
+                            TextColor="White" />
+                </VerticalStackLayout>
+            </Frame>
+
+            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="Result" FontSize="20" FontAttributes="Bold" />
+                    <Label x:Name="ResultLabel" 
+                           Text="Results will appear here"
+                           FontSize="14"
+                           LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Frame>
+
+        </VerticalStackLayout>
+    </ScrollView>
+ 
+</ContentPage>
