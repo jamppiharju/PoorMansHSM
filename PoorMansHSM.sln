@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoorMansHSM.Infrastructure.
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoorMansHSM.Maui.Tests", "tests\PoorMansHSM.Maui.Tests\PoorMansHSM.Maui.Tests.csproj", "{AC84D804-1418-4A5C-8047-795BBD651336}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoorMansHSM.Maui", "src\PoorMansHSM.Maui\PoorMansHSM.Maui.csproj", "{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{AC84D804-1418-4A5C-8047-795BBD651336}.Release|x64.Build.0 = Release|Any CPU
 		{AC84D804-1418-4A5C-8047-795BBD651336}.Release|x86.ActiveCfg = Release|Any CPU
 		{AC84D804-1418-4A5C-8047-795BBD651336}.Release|x86.Build.0 = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|x64.Build.0 = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Debug|x86.Build.0 = Debug|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x64.ActiveCfg = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x64.Build.0 = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x86.ActiveCfg = Release|Any CPU
+		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
