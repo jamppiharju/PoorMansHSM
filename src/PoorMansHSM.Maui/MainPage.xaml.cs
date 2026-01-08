@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using PoorMansHSM.Domain.Interfaces;
+using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Infrastructure.Data;
 
 namespace PoorMansHSM.Maui;
@@ -9,6 +10,7 @@ public partial class MainPage : ContentPage
 	private readonly ICryptoService _cryptoService;
 	private readonly HsmDbContext _dbContext;
 	private string? _scannedCipher;
+	private List<KeyPair> _keyPairs = new();
 
 	public MainPage(ICryptoService cryptoService, HsmDbContext dbContext)
 	{
@@ -48,6 +50,12 @@ public partial class MainPage : ContentPage
 			var keys = await _cryptoService.GetAllKeyPairsAsync();
 			var keyList = keys.ToList();
 			
+			_keyPairs = keyList;
+			KeyPicker.ItemsSource = _keyPairs.Select(k => k.Alias).ToList();
+			KeyListContainer.IsVisible = keyList.Any();
+			QrCodeContainer.IsVisible = false;
+			KeyPicker.SelectedIndex = -1;
+			
 			if (!keyList.Any())
 			{
 				ResultLabel.Text = "No keys found. Generate a key pair first.";
@@ -69,6 +77,73 @@ public partial class MainPage : ContentPage
 		{
 			await DisplayAlert("Error", ex.Message, "OK");
 		}
+	}
+
+	private async void OnKeySelected(object sender, EventArgs e)
+	{
+		try
+		{
+			if (KeyPicker.SelectedIndex < 0 || KeyPicker.SelectedIndex >= _keyPairs.Count)
+			{
+				QrCodeContainer.IsVisible = false;
+				return;
+			}
+
+			var selectedKey = _keyPairs[KeyPicker.SelectedIndex];
+			SelectedKeyAliasLabel.Text = $"Alias: {selectedKey.Alias}";
+			
+			// Generate QR code for the public key
+			var qrContent = $"{selectedKey.Alias}:{selectedKey.PublicKey}";
+			var qrImage = GenerateQrCode(qrContent);
+			
+			if (qrImage != null)
+			{
+				QrCodeImage.Source = qrImage;
+				QrCodeContainer.IsVisible = true;
+			}
+		}
+		catch (Exception ex)
+		{
+			await DisplayAlert("Error", $"Failed to generate QR code: {ex.Message}", "OK");
+		}
+	}
+
+	private ImageSource? GenerateQrCode(string content)
+	{
+		var writer = new ZXing.BarcodeWriterPixelData
+		{
+			Format = ZXing.BarcodeFormat.QR_CODE,
+			Options = new ZXing.Common.EncodingOptions
+			{
+				Width = 500,
+				Height = 500,
+				Margin = 1
+			}
+		};
+
+		var pixelData = writer.Write(content);
+		
+		// Convert to PNG using SkiaSharp
+		using var bitmap = new SkiaSharp.SKBitmap(pixelData.Width, pixelData.Height);
+		
+		for (int y = 0; y < pixelData.Height; y++)
+		{
+			for (int x = 0; x < pixelData.Width; x++)
+			{
+				var index = (y * pixelData.Width + x) * 4;
+				var r = pixelData.Pixels[index];
+				var g = pixelData.Pixels[index + 1];
+				var b = pixelData.Pixels[index + 2];
+				var a = pixelData.Pixels[index + 3];
+				bitmap.SetPixel(x, y, new SkiaSharp.SKColor(r, g, b, a));
+			}
+		}
+
+		using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+		using var data = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+		var stream = new MemoryStream(data.ToArray());
+		
+		return ImageSource.FromStream(() => stream);
 	}
 
 	private async void OnScanQRClicked(object sender, EventArgs e)
