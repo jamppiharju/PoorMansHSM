@@ -11,9 +11,9 @@ public class RsaMessageEncryptor : IMessageEncryptor
 {
     private readonly IPublicKeyStore _publicKeyStore;
     
-    // RSA-OAEP with SHA256 has overhead of 66 bytes for 2048-bit key
-    // Max plaintext = (2048/8) - 66 = 190 bytes
-    public int MaxMessageLength => 190;
+    // RSA-OAEP with SHA1 has overhead of 42 bytes for 2048-bit key
+    // Max plaintext = (2048/8) - 42 = 214 bytes
+    public int MaxMessageLength => 214;
 
     public RsaMessageEncryptor(IPublicKeyStore publicKeyStore)
     {
@@ -56,7 +56,9 @@ public class RsaMessageEncryptor : IMessageEncryptor
         }
 
         var dataBytes = Encoding.UTF8.GetBytes(plainText);
-        var encryptedBytes = rsa.Encrypt(dataBytes, RSAEncryptionPadding.OaepSHA256);
+        // Use OAEP with SHA-1 for compatibility with Android Keystore
+        // Android Keystore only supports SHA-1 for MGF1 in OAEP padding
+        var encryptedBytes = rsa.Encrypt(dataBytes, RSAEncryptionPadding.OaepSHA1);
         var encryptedBase64 = Convert.ToBase64String(encryptedBytes);
 
         // Update last used timestamp

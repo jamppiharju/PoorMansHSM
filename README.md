@@ -1,14 +1,21 @@
 # PoorMansHSM
 
-A Hardware Security Module (HSM) implementation for Android using .NET MAUI, providing secure key management and cryptographic operations on mobile devices.
+A Hardware Security Module (HSM) implementation for Android using .NET MAUI, providing secure key management and cryptographic operations on mobile devices. Includes a Windows Forms test application for encrypting messages.
 
 ## Overview
 
 PoorMansHSM is an offline Android application that provides basic HSM functionality including:
-- RSA key pair generation and storage
+- RSA key pair generation and storage in Android Keystore (hardware-backed)
 - Encrypted data decryption using stored private keys
 - QR code scanning for cipher text input
-- SQLite-based local storage with Entity Framework Core
+- QR code generation for public key sharing
+- SQLite-based local storage with Entity Framework Core and SQLCipher encryption
+
+The solution also includes a **Windows Forms Test Application** for:
+- Importing public keys from the HSM via QR code
+- Encrypting messages using imported public keys
+- Generating QR codes of encrypted messages
+- Testing the end-to-end encryption workflow
 
 ## Architecture
 
@@ -16,24 +23,33 @@ The solution follows a clean architecture pattern with the following projects:
 
 ### Source Projects
 
-- **PoorMansHSM.Domain** - Core domain entities and interfaces
+- **PoorMansHSM.Domain** (.NET 9) - Core domain entities and interfaces
   - `KeyPair` entity - Represents RSA key pairs
   - `ICryptoService` interface - Defines cryptographic operations
+  - `ISecureKeyStore` interface - Hardware-backed key storage abstraction
 
-- **PoorMansHSM.Infrastructure** - Implementation layer
-  - `CryptoService` - RSA encryption/decryption implementation
-  - `HsmDbContext` - EF Core database context
+- **PoorMansHSM.Infrastructure** (.NET 9) - Implementation layer
+  - `SecureCryptoService` - RSA encryption/decryption with audit logging
+  - `SecurityAuditLogger` - Comprehensive security event logging
+  - `HsmDbContext` - EF Core database context with SQLCipher encryption
   - SQLite database for persistent storage
 
-- **PoorMansHSM.Migrations** - EF Core migrations project
+- **PoorMansHSM.Migrations** (.NET 9) - EF Core migrations project
   - Design-time DbContext factory
   - Database migration management
 
-- **PoorMansHSM.Maui** - .NET MAUI Android application
-  - `MainPage` - Key management and decryption UI
+- **PoorMansHSM.Maui** (.NET 10 Android) - .NET MAUI Android HSM application
+  - `MainPage` - Key management, QR code display, and decryption UI
   - `ScanCipherPage` - QR code scanning for cipher input
-  - Dependency injection setup
+  - `AndroidSecureKeyStore` - Android Keystore integration
   - ZXing.Net.MAUI for barcode scanning
+  - SkiaSharp for QR code generation
+
+- **TestApplicationForHSM** (.NET 9 Windows) - Windows Forms test application
+  - Import public keys via QR code (webcam, file, or clipboard)
+  - Encrypt messages using RSA-OAEP
+  - Generate QR codes for encrypted messages
+  - Multiple delivery service integrations (clipboard, email, messaging apps)
 
 ### Test Projects
 
@@ -41,14 +57,24 @@ The solution follows a clean architecture pattern with the following projects:
 - **PoorMansHSM.Infrastructure.Tests** - Infrastructure tests with EF InMemory
 - **PoorMansHSM.Maui.Tests** - MAUI application tests
 
+## Cryptographic Details
+
+### RSA Configuration
+- **Key Size:** 2048 bits
+- **Padding:** OAEP with SHA-1 (for Android Keystore compatibility)
+- **Max Message Length:** 214 bytes (due to OAEP overhead)
+
+### Why SHA-1 for OAEP?
+Android Keystore hardware-backed security only supports SHA-1 for the MGF1 (Mask Generation Function) in OAEP padding. While SHA-1 has known collision vulnerabilities, these don't apply to OAEP's use case where SHA-1 is used as a random oracle, not for collision resistance. This is a secure configuration for RSA encryption.
+
 ## Prerequisites
 
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- Visual Studio 2022 17.8+ with .NET MAUI workload (for MAUI Android development)
-  - OR JetBrains Rider 2023.3+ with MAUI support
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) (for Domain, Infrastructure, Tests, and Windows app)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (for MAUI project)
+- Visual Studio 2022 17.8+ with:
+  - .NET MAUI workload (for Android development)
+  - Windows Forms workload (for test application)
 - Android SDK (installed via Visual Studio MAUI workload)
-
-**Note:** The MAUI project requires Visual Studio or Rider with the MAUI workload properly installed. Building from command line with .NET SDK 10+ may have compatibility issues with .NET 8 MAUI projects.
 
 ## Getting Started
 
@@ -59,14 +85,12 @@ The solution follows a clean architecture pattern with the following projects:
 git clone https://github.com/jamppiharju/PoorMansHSM.git
 cd PoorMansHSM
 
-# Restore dependencies (core projects only)
+# Restore dependencies
 dotnet restore
 
-# Build the entire solution (excludes MAUI project from CLI)
+# Build the entire solution
 dotnet build
 ```
-
-**For MAUI Project:** Open `PoorMansHSM.sln` in Visual Studio 2022 with MAUI workload installed, then add the MAUI project back to the solution if needed, or open `src/PoorMansHSM.Maui/PoorMansHSM.Maui.csproj` directly in Visual Studio.
 
 ### Running Tests
 
@@ -79,20 +103,7 @@ dotnet test tests/PoorMansHSM.Domain.Tests
 dotnet test tests/PoorMansHSM.Infrastructure.Tests
 ```
 
-### Database Migrations
-
-```bash
-# Create a new migration from the Infrastructure project
-cd src/PoorMansHSM.Infrastructure
-dotnet ef migrations add <MigrationName> --context HsmDbContext
-
-# Apply migrations (happens automatically in the app)
-# Or manually via the Migrations project
-cd ../PoorMansHSM.Migrations
-dotnet run
-```
-
-### Running the MAUI App
+### Running the MAUI HSM App
 
 **Using Visual Studio:**
 1. Open `PoorMansHSM.sln`
@@ -100,41 +111,138 @@ dotnet run
 3. Select an Android emulator or connected device
 4. Press F5 to build and run
 
+### Running the Windows Test Application
+
+**Using Visual Studio:**
+1. Open `PoorMansHSM.sln`
+2. Set `TestApplicationForHSM` as the startup project
+3. Press F5 to build and run
+
 **Using Command Line:**
 ```bash
-cd src/PoorMansHSM.Maui
-
-# Build for Android
-dotnet build -f net8.0-android
-
-# Note: Deploying requires Android SDK and device/emulator setup
+cd TestApplicationForHSM
+dotnet run
 ```
 
-## Usage
+---
 
-### Generating a Key Pair
+## How To Use: Complete Workflow
 
-1. Launch the application
-2. Enter a unique alias for your key pair
-3. Tap "Generate Key Pair"
-4. The key pair will be created and stored locally
+This guide walks you through the complete process of generating keys on the Android HSM, encrypting messages on Windows, and decrypting them back on Android.
 
-### Decrypting Cipher Text
+### Step 1: Generate a Key Pair on Android HSM
 
-**Via QR Code:**
-1. Tap "Scan QR Code"
-2. Point camera at QR code containing cipher text
-3. Format: `alias:base64EncryptedData`
-4. Tap "Decrypt" to decrypt the data
+1. **Launch the PoorMansHSM app** on your Android device/emulator
+2. **Enter a key alias** (e.g., "MySecureKey") in the text field
+3. **Tap "Generate Key Pair"**
+   - The app generates a 2048-bit RSA key pair
+   - The private key is stored securely in Android Keystore (hardware-backed)
+   - The public key is stored in the encrypted SQLite database
+4. **Tap "List All Keys"** to see your generated keys
 
-**Via Manual Entry:**
-1. Paste cipher text in the format `alias:base64EncryptedData`
-2. Tap "Decrypt"
+### Step 2: Export the Public Key via QR Code
 
-### Listing Keys
+1. In the MAUI app, **tap "List All Keys"**
+2. **Select your key** from the picker dropdown
+3. A **QR code will be displayed** containing:
+   - Format: `alias:publicKeyBase64`
+   - This QR code contains ONLY the public key (safe to share)
 
-1. Tap "List All Keys" to see all stored key pairs
-2. View creation and last used timestamps
+### Step 3: Import the Public Key into Windows Test App
+
+**Option A: Scan from Webcam**
+1. Launch `TestApplicationForHSM` on Windows
+2. Go to the **"🔑 Keys"** tab
+3. Click **"📷 Scan from Webcam"**
+4. Select your camera from the dropdown
+5. Hold the Android device's QR code in front of the webcam
+6. The QR content will be automatically detected and filled in
+7. Click **"⬇️ Import Key"**
+
+**Option B: Scan from Image File**
+1. Take a screenshot of the QR code on your Android device
+2. Transfer the image to your Windows PC
+3. Click **"📂 Scan from File"** and select the image
+4. Click **"⬇️ Import Key"**
+
+**Option C: Scan from Clipboard**
+1. Copy a screenshot of the QR code to your clipboard
+2. Click **"📋 Scan from Clipboard"**
+3. Click **"⬇️ Import Key"**
+
+**Option D: Manual Entry**
+1. If you have the raw key data, paste it in the format: `alias:publicKeyBase64`
+2. Click **"⬇️ Import Key"**
+
+### Step 4: Encrypt a Message on Windows
+
+1. Go to the **"🔒 Encrypt"** tab
+2. **Select the imported key** from the "Select Key" dropdown
+3. **Type your message** in the text area
+   - Maximum 214 bytes (shown in the byte counter)
+   - Messages are encrypted using RSA-OAEP with SHA-1
+4. Click **"🔐 Encrypt"**
+5. The encrypted message appears in two formats:
+   - **Text:** Base64-encoded cipher text with alias prefix
+   - **QR Code:** Visual representation for easy scanning
+
+### Step 5: Transfer the Encrypted Message
+
+**Option A: QR Code (Recommended)**
+1. Click **"💾 Save QR Code"** to save as PNG image
+2. Display this QR code on your screen for the Android device to scan
+
+**Option B: Copy to Clipboard**
+1. Click **"📋 Copy to Clipboard"**
+2. Transfer the text via email, messaging app, or file
+
+**Option C: Direct Send (if configured)**
+1. Go to the **"📤 Send"** tab
+2. Select a delivery service (Email, WhatsApp, Telegram, Signal)
+3. Configure the service settings if needed
+4. Enter the recipient
+5. Click **"📨 Send Message"** or **"📱 Send QR Code"**
+
+### Step 6: Decrypt on Android HSM
+
+**Option A: Scan QR Code**
+1. In the MAUI app, tap **"Scan QR Code"**
+2. Point the camera at the encrypted message QR code
+3. The cipher text is automatically loaded
+4. Tap **"Decrypt"** to reveal the original message
+
+**Option B: Manual Entry**
+1. Paste the encrypted text in the format: `alias:encryptedDataBase64`
+2. Tap **"Decrypt"**
+
+### Complete Flow Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     ANDROID HSM (MAUI App)                       │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────────┐  │
+│  │  Generate   │───▶│  Display    │───▶│  Public Key QR     │  │
+│  │  Key Pair   │    │  Public Key │    │  (safe to share)   │  │
+│  └─────────────┘    └─────────────┘    └──────────┬──────────┘  │
+│                                                    │             │
+│  ┌─────────────┐    ┌─────────────┐               │             │
+│  │  Decrypted  │◀───│   Decrypt   │◀──────────────┼─────────┐   │
+│  │  Message    │    │   Message   │               │         │   │
+│  └─────────────┘    └─────────────┘               │         │   │
+└───────────────────────────────────────────────────┼─────────┼───┘
+                                                    │         │
+                    ┌───────────────────────────────┘         │
+                    ▼                                         │
+┌─────────────────────────────────────────────────────────────┼───┐
+│                  WINDOWS TEST APP (WinForms)                │   │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────┐  │   │
+│  │   Import    │───▶│   Encrypt   │───▶│  Encrypted QR   │──┘   │
+│  │  Public Key │    │   Message   │    │  or Text        │      │
+│  └─────────────┘    └─────────────┘    └─────────────────┘      │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
 
 ## Project Structure
 
@@ -145,38 +253,72 @@ PoorMansHSM/
 │   │   ├── Entities/
 │   │   │   └── KeyPair.cs
 │   │   └── Interfaces/
-│   │       └── ICryptoService.cs
+│   │       ├── ICryptoService.cs
+│   │       ├── ISecureKeyStore.cs
+│   │       └── ISecurityAuditLogger.cs
 │   ├── PoorMansHSM.Infrastructure/
 │   │   ├── Data/
 │   │   │   ├── HsmDbContext.cs
-│   │   │   └── HsmDbContextFactory.cs
+│   │   │   └── SqlCipherHelper.cs
 │   │   └── Services/
-│   │       └── CryptoService.cs
+│   │       ├── SecureCryptoService.cs
+│   │       └── SecurityAuditLogger.cs
 │   ├── PoorMansHSM.Migrations/
 │   │   └── Program.cs
 │   └── PoorMansHSM.Maui/
-│       ├── MainPage.xaml
-│       ├── MainPage.xaml.cs
-│       ├── ScanCipherPage.xaml
-│       ├── ScanCipherPage.xaml.cs
+│       ├── MainPage.xaml(.cs)
+│       ├── ScanCipherPage.xaml(.cs)
 │       ├── MauiProgram.cs
 │       └── Platforms/
 │           └── Android/
-│               └── AndroidManifest.xml
+│               ├── AndroidManifest.xml
+│               └── Services/
+│                   └── AndroidSecureKeyStore.cs
+├── TestApplicationForHSM/
+│   ├── Form1.cs (Main UI)
+│   ├── Forms/
+│   │   └── WebcamScannerForm.cs
+│   ├── Interfaces/
+│   │   ├── IPublicKeyStore.cs
+│   │   ├── IMessageEncryptor.cs
+│   │   ├── IQrCodeGenerator.cs
+│   │   ├── IQrCodeScanner.cs
+│   │   └── IMessageDeliveryService.cs
+│   └── Services/
+│       ├── FilePublicKeyStore.cs
+│       ├── RsaMessageEncryptor.cs
+│       ├── ZXingQrCodeGenerator.cs
+│       ├── ZXingQrCodeScanner.cs
+│       └── MessageDelivery/
+│           ├── ClipboardDeliveryService.cs
+│           ├── EmailDeliveryService.cs
+│           ├── WhatsAppDeliveryService.cs
+│           ├── TelegramDeliveryService.cs
+│           └── SignalDeliveryService.cs
 ├── tests/
 │   ├── PoorMansHSM.Domain.Tests/
 │   ├── PoorMansHSM.Infrastructure.Tests/
 │   └── PoorMansHSM.Maui.Tests/
 ├── PoorMansHSM.sln
-└── README.md
+├── README.md
+└── SECURITY.md
 ```
 
 ## Key Dependencies
 
-- **Microsoft.EntityFrameworkCore.Sqlite (8.0.0)** - SQLite database provider
-- **ZXing.Net.Maui (0.4.0)** - QR code scanning
+### MAUI App
+- **Microsoft.EntityFrameworkCore.Sqlite** - SQLite database provider
+- **SQLitePCLRaw.bundle_sqlcipher** - SQLCipher encryption
+- **ZXing.Net.Maui** - QR code scanning
+- **SkiaSharp** - QR code generation
+
+### Windows Test App
+- **OpenCvSharp4** - Webcam capture for QR scanning
+- **ZXing.Net.Bindings.Windows.Compatibility** - QR code encoding/decoding
+
+### Testing
 - **xUnit** - Testing framework
-- **Moq** - Mocking framework for tests
+- **Moq** - Mocking framework
 - **Microsoft.EntityFrameworkCore.InMemory** - In-memory database for testing
 
 ## Security Considerations
@@ -189,12 +331,14 @@ PoorMansHSM/
 - ✅ **Secure Key Deletion** - Proper cleanup from Keystore and database
 - ✅ **Error Handling and Logging** - Comprehensive logging without exposing secrets
 - ✅ **Security Auditing** - Complete audit trail of all cryptographic operations
+- ✅ **RSA-OAEP Encryption** - Secure asymmetric encryption with proper padding
 
 ### Key Security Architecture:
 - Private keys never leave the Android Keystore (hardware-backed)
-- Database encrypted with password stored in SecureStorage
+- Database encrypted with password stored in Android SecureStorage
 - All operations logged to encrypted audit trail
 - Defense in depth with multiple security layers
+- Public keys can be safely shared via QR codes
 
 ### Additional Production Considerations:
 - Enable biometric authentication for key access
@@ -204,21 +348,25 @@ PoorMansHSM/
 
 See `SECURITY.md` for detailed security architecture and audit recommendations.
 
-## Development
+## Troubleshooting
 
-### Adding New Migrations
+### QR Code Not Scanning
+- Ensure good lighting conditions
+- Hold the QR code steady and within the camera frame
+- Try using "Scan from File" with a screenshot instead
 
-```bash
-cd src/PoorMansHSM.Infrastructure
-dotnet ef migrations add <MigrationName> --context HsmDbContext
-```
+### Decryption Fails with "Key not found"
+- Verify the alias in the encrypted message matches a key in the HSM
+- Check that you generated the key pair before trying to decrypt
 
-### Removing Last Migration
+### "IllegalBlockSizeException" on Android
+- This indicates a padding mismatch - ensure both apps use OAEP with SHA-1
+- Regenerate the key pair and re-encrypt the message
 
-```bash
-cd src/PoorMansHSM.Infrastructure
-dotnet ef migrations remove --context HsmDbContext
-```
+### Webcam Not Working (Windows)
+- Check that no other application is using the webcam
+- Try selecting a different camera from the dropdown
+- Ensure webcam drivers are installed
 
 ## License
 
