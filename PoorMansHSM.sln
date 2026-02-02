@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoorMansHSM.Maui.Tests", "t
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PoorMansHSM.Maui", "src\PoorMansHSM.Maui\PoorMansHSM.Maui.csproj", "{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestApplicationForHSM", "TestApplicationForHSM\TestApplicationForHSM.csproj", "{22F4BCEC-CF86-40F5-9690-07E53894F1A0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -115,6 +117,18 @@ Global
 		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x64.Build.0 = Release|Any CPU
 		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x86.ActiveCfg = Release|Any CPU
 		{1C4D0A0B-6770-8319-71DC-9F8B866B5BA9}.Release|x86.Build.0 = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|x64.Build.0 = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Debug|x86.Build.0 = Debug|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|x64.ActiveCfg = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|x64.Build.0 = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|x86.ActiveCfg = Release|Any CPU
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -126,5 +140,9 @@ Global
 		{41CF766B-4B58-4A91-B7EA-35EEEF1E612F} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{BE0FE657-7752-4B42-B2B7-0A917D8A6720} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{AC84D804-1418-4A5C-8047-795BBD651336} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{22F4BCEC-CF86-40F5-9690-07E53894F1A0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {BB2DDFBD-74F5-4343-8C43-DD20170E6136}
 	EndGlobalSection
 EndGlobal
