@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Text;
 using TestApplicationForHSM.Interfaces;
 using TestApplicationForHSM.Services;
@@ -474,5 +474,34 @@ namespace TestApplicationForHSM
         }
 
         #endregion
+
+        private async void btnScanFromWebcam_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                UpdateStatus("Opening webcam scanner...");
+                var content = await _qrCodeScanner.ScanFromCameraAsync();
+
+                if (!string.IsNullOrEmpty(content))
+                {
+                    txtQrContent.Text = content;
+                    lblQrStatus.Text = "✅ QR code scanned from webcam";
+                    lblQrStatus.ForeColor = Color.Green;
+                    UpdateStatus("QR code scanned from webcam");
+                }
+                else
+                {
+                    lblQrStatus.Text = "ℹ️ Webcam scan cancelled or no QR code found";
+                    lblQrStatus.ForeColor = Color.Gray;
+                    UpdateStatus("Webcam scan cancelled");
+                }
+            }
+            catch (Exception ex)
+            {
+                lblQrStatus.Text = $"❌ Webcam error: {ex.Message}";
+                lblQrStatus.ForeColor = Color.Red;
+                UpdateStatus("Webcam scan failed");
+            }
+        }
     }
 }

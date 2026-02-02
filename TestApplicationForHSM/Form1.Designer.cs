@@ -36,6 +36,7 @@
 
             // Keys Tab Controls
             this.grpImportKey = new GroupBox();
+            this.btnScanFromWebcam = new Button();
             this.btnScanFromFile = new Button();
             this.btnScanFromClipboard = new Button();
             this.txtQrContent = new TextBox();
@@ -111,6 +112,7 @@
             // 
             // grpImportKey
             // 
+            this.grpImportKey.Controls.Add(this.btnScanFromWebcam);
             this.grpImportKey.Controls.Add(this.btnScanFromFile);
             this.grpImportKey.Controls.Add(this.btnScanFromClipboard);
             this.grpImportKey.Controls.Add(this.txtQrContent);
@@ -118,23 +120,31 @@
             this.grpImportKey.Controls.Add(this.lblQrStatus);
             this.grpImportKey.Location = new Point(13, 13);
             this.grpImportKey.Name = "grpImportKey";
-            this.grpImportKey.Size = new Size(470, 200);
+            this.grpImportKey.Size = new Size(660, 200);
             this.grpImportKey.TabIndex = 0;
             this.grpImportKey.TabStop = false;
             this.grpImportKey.Text = "Import Public Key from HSM";
 
-            this.btnScanFromFile.Location = new Point(15, 30);
+            this.btnScanFromWebcam.Location = new Point(15, 30);
+            this.btnScanFromWebcam.Name = "btnScanFromWebcam";
+            this.btnScanFromWebcam.Size = new Size(150, 35);
+            this.btnScanFromWebcam.TabIndex = 0;
+            this.btnScanFromWebcam.Text = "📷 Scan from Webcam";
+            this.btnScanFromWebcam.UseVisualStyleBackColor = true;
+            this.btnScanFromWebcam.Click += new EventHandler(this.btnScanFromWebcam_Click);
+
+            this.btnScanFromFile.Location = new Point(175, 30);
             this.btnScanFromFile.Name = "btnScanFromFile";
             this.btnScanFromFile.Size = new Size(140, 35);
-            this.btnScanFromFile.TabIndex = 0;
+            this.btnScanFromFile.TabIndex = 1;
             this.btnScanFromFile.Text = "📂 Scan from File";
             this.btnScanFromFile.UseVisualStyleBackColor = true;
             this.btnScanFromFile.Click += new EventHandler(this.btnScanFromFile_Click);
 
-            this.btnScanFromClipboard.Location = new Point(165, 30);
+            this.btnScanFromClipboard.Location = new Point(325, 30);
             this.btnScanFromClipboard.Name = "btnScanFromClipboard";
             this.btnScanFromClipboard.Size = new Size(160, 35);
-            this.btnScanFromClipboard.TabIndex = 1;
+            this.btnScanFromClipboard.TabIndex = 2;
             this.btnScanFromClipboard.Text = "📋 Scan from Clipboard";
             this.btnScanFromClipboard.UseVisualStyleBackColor = true;
             this.btnScanFromClipboard.Click += new EventHandler(this.btnScanFromClipboard_Click);
@@ -144,21 +154,21 @@
             this.txtQrContent.Name = "txtQrContent";
             this.txtQrContent.PlaceholderText = "Or paste QR content manually (format: alias:publicKeyBase64)";
             this.txtQrContent.ScrollBars = ScrollBars.Vertical;
-            this.txtQrContent.Size = new Size(440, 70);
-            this.txtQrContent.TabIndex = 2;
+            this.txtQrContent.Size = new Size(630, 70);
+            this.txtQrContent.TabIndex = 3;
 
             this.btnImportManual.Location = new Point(15, 158);
             this.btnImportManual.Name = "btnImportManual";
             this.btnImportManual.Size = new Size(120, 30);
-            this.btnImportManual.TabIndex = 3;
+            this.btnImportManual.TabIndex = 4;
             this.btnImportManual.Text = "⬇️ Import Key";
             this.btnImportManual.UseVisualStyleBackColor = true;
             this.btnImportManual.Click += new EventHandler(this.btnImportManual_Click);
 
             this.lblQrStatus.Location = new Point(145, 158);
             this.lblQrStatus.Name = "lblQrStatus";
-            this.lblQrStatus.Size = new Size(310, 30);
-            this.lblQrStatus.TabIndex = 4;
+            this.lblQrStatus.Size = new Size(500, 30);
+            this.lblQrStatus.TabIndex = 5;
             this.lblQrStatus.TextAlign = ContentAlignment.MiddleLeft;
 
             // 
@@ -492,6 +502,7 @@
 
         // Keys Tab
         private GroupBox grpImportKey;
+        private Button btnScanFromWebcam;
         private Button btnScanFromFile;
         private Button btnScanFromClipboard;
         private TextBox txtQrContent;
@@ -537,3 +548,4 @@
         private ToolStripStatusLabel statusLabel;
     }
 }
+

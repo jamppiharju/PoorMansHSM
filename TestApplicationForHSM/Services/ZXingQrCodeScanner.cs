@@ -1,3 +1,4 @@
+using TestApplicationForHSM.Forms;
 using TestApplicationForHSM.Interfaces;
 using ZXing;
 using ZXing.Windows.Compatibility;
@@ -26,11 +27,15 @@ public class ZXingQrCodeScanner : IQrCodeScanner
 
     public Task<string?> ScanFromCameraAsync()
     {
-        // Camera scanning requires additional setup with webcam libraries
-        // For now, we'll use file-based scanning
-        throw new NotSupportedException(
-            "Camera scanning is not directly supported in Windows Forms. " +
-            "Please use 'Scan from File' or 'Scan from Clipboard' instead.");
+        using var scannerForm = new WebcamScannerForm();
+        var result = scannerForm.ShowDialog();
+        
+        if (result == DialogResult.OK && !string.IsNullOrEmpty(scannerForm.ScannedContent))
+        {
+            return Task.FromResult<string?>(scannerForm.ScannedContent);
+        }
+        
+        return Task.FromResult<string?>(null);
     }
 
     public Task<string?> ScanFromImageAsync(string imagePath)
