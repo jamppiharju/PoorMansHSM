@@ -158,11 +158,13 @@ public class SecureCryptoService : ICryptoService
             }
 
             // For encryption, we can use the public key from our database
+            // Use OAEP with SHA-1 for compatibility with Android Keystore decryption
+            // Android Keystore only supports SHA-1 for MGF1 in OAEP padding
             using var rsa = RSA.Create();
             rsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(keyPair.PublicKey), out _);
 
             var dataBytes = Encoding.UTF8.GetBytes(data);
-            var encryptedBytes = rsa.Encrypt(dataBytes, RSAEncryptionPadding.OaepSHA256);
+            var encryptedBytes = rsa.Encrypt(dataBytes, RSAEncryptionPadding.OaepSHA1);
 
             await _auditLogger.LogKeyAccessAsync(alias, "Encrypt", true);
             _logger.LogInformation("Successfully encrypted data with alias: {Alias}", alias);

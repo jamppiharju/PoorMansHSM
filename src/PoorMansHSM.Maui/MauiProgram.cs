@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Infrastructure.Data;
 using PoorMansHSM.Infrastructure.Services;
+using SQLitePCL;
 using ZXing.Net.Maui;
 using ZXing.Net.Maui.Controls;
 
@@ -12,6 +13,9 @@ public static class MauiProgram
 {
 	public static MauiApp CreateMauiApp()
 	{
+		// Initialize SQLCipher BEFORE any SQLite operations
+		Batteries_V2.Init();
+		
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()

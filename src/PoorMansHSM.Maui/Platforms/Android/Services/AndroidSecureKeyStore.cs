@@ -13,7 +13,8 @@ public class AndroidSecureKeyStore : ISecureKeyStore
 {
     private const string AndroidKeyStore = "AndroidKeyStore";
     private const string KeyAlgorithm = "RSA";
-    private const string TransformationAlgorithm = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding";
+    // Use OAEP with SHA-1 - compatible with .NET's RSAEncryptionPadding.OaepSHA1
+    private const string TransformationAlgorithm = "RSA/ECB/OAEPWithSHA-1AndMGF1Padding";
     private const int KeySize = 2048;
 
     private readonly KeyStore _keyStore;
@@ -45,7 +46,7 @@ public class AndroidSecureKeyStore : ISecureKeyStore
                 
                 var builder = new KeyGenParameterSpec.Builder(alias, purposes)
                     .SetKeySize(KeySize)
-                    .SetDigests(KeyProperties.DigestSha256, KeyProperties.DigestSha512)
+                    .SetDigests(KeyProperties.DigestSha1, KeyProperties.DigestSha256, KeyProperties.DigestSha512)
                     .SetEncryptionPaddings(KeyProperties.EncryptionPaddingRsaOaep)
                     .SetUserAuthenticationRequired(false) // Can be enabled for biometric auth
                     .Build();
@@ -81,6 +82,7 @@ public class AndroidSecureKeyStore : ISecureKeyStore
                     throw new InvalidOperationException($"Key '{alias}' is not a private key entry");
                 }
 
+                // Use standard OAEP with SHA-1 - matches .NET's RSAEncryptionPadding.OaepSHA1
                 var cipher = Cipher.GetInstance(TransformationAlgorithm)!;
                 cipher.Init(CipherMode.DecryptMode, privateKeyEntry.PrivateKey);
 
