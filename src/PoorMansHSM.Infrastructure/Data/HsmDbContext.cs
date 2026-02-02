@@ -10,6 +10,7 @@ public class HsmDbContext : DbContext
     }
 
     public DbSet<KeyPair> KeyPairs { get; set; } = null!;
+    public DbSet<SecurityAuditLog> SecurityAuditLogs { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,5 +25,16 @@ public class HsmDbContext : DbContext
             entity.Property(e => e.PrivateKey).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
         });
+
+        modelBuilder.Entity<SecurityAuditLog>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Alias).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Operation).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Timestamp).IsRequired();
+            entity.HasIndex(e => e.Timestamp);
+            entity.HasIndex(e => new { e.Alias, e.Timestamp });
+        });
     }
 }
+

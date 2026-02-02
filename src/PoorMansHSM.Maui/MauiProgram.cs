@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Infrastructure.Data;
 using PoorMansHSM.Infrastructure.Services;
@@ -17,23 +18,77 @@ public static class MauiProgram
 			.UseBarcodeReader()
 			.ConfigureFonts(fonts =>
 			{
-				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+			fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
-		// Configure database
+		// Configure logging
+		builder.Logging.AddDebug();
+		builder.Logging.SetMinimumLevel(LogLevel.Information);
+
+		// Configure encrypted database
 		var dbPath = Path.Combine(FileSystem.AppDataDirectory, "hsm.db");
+		
+		// Get or create database encryption password (stored in Android Keystore)
+		var dbPassword = GetOrCreateDatabasePassword();
+		
 		builder.Services.AddDbContext<HsmDbContext>(options =>
-			options.UseSqlite($"Data Source={dbPath}"));
+		{
+			var connectionString = $"Data Source={dbPath};Password={dbPassword}";
+			options.UseSqlite(connectionString);
+		});
+
+		// Register platform-specific secure key store
+#if ANDROID
+		builder.Services.AddSingleton<ISecureKeyStore, PoorMansHSM.Maui.Platforms.Android.Services.AndroidSecureKeyStore>();
+#else
+		// Fallback for other platforms (if needed)
+		throw new PlatformNotSupportedException("Secure key store is only supported on Android");
+#endif
 
 		// Register services
-		builder.Services.AddScoped<ICryptoService, CryptoService>();
+		builder.Services.AddScoped<ISecurityAuditLogger, SecurityAuditLogger>();
+		builder.Services.AddScoped<ICryptoService, SecureCryptoService>();
 		
 		// Register pages
 		builder.Services.AddTransient<MainPage>();
 		builder.Services.AddTransient<ScanCipherPage>();
 
-		return builder.Build();
+		var app = builder.Build();
+
+		// Ensure database is created and migrations are applied
+		using (var scope = app.Services.CreateScope())
+		{
+			var dbContext = scope.ServiceProvider.GetRequiredService<HsmDbContext>();
+			dbContext.Database.EnsureCreated();
+		}
+
+		return app;
+	}
+
+	private static string GetOrCreateDatabasePassword()
+	{
+		const string passwordKey = "DatabaseEncryptionPassword";
+		
+		// Try to get existing password from secure storage
+		try
+		{
+			var existingPassword = SecureStorage.Default.GetAsync(passwordKey).Result;
+			if (!string.IsNullOrEmpty(existingPassword))
+			{
+				return existingPassword;
+			}
+		}
+		catch
+		{
+			// Password doesn't exist or error reading, create new one
+		}
+
+		// Generate new password and store it securely
+		var newPassword = SqlCipherHelper.GenerateDatabasePassword();
+		SecureStorage.Default.SetAsync(passwordKey, newPassword).Wait();
+		
+		return newPassword;
 	}
 }
 
