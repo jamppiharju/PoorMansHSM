@@ -29,3 +29,4 @@ public interface ICryptoService
     /// </summary>
     Task<string> EncryptAsync(string alias, string data);
 }
+
