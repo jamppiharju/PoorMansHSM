@@ -1,0 +1,12 @@
+{
+  "id": 1,
+  "slug": "poor-mans-hsm",
+  "title": "PoorMansHSM",
+  "category": "Security / Mobile",
+  "description": "A Hardware Security Module (HSM) implementation for Android using .NET MAUI, providing secure key management and cryptographic operations on mobile devices.",
+  "longDescription": "PoorMansHSM brings enterprise-grade key management to Android devices by leveraging the Android Keystore for hardware-backed RSA key pair storage. The solution includes a .NET MAUI Android application for key generation, QR-code-based public key sharing, and on-device decryption, as well as a Windows Forms companion app for importing public keys and encrypting messages. The database is protected with SQLCipher (AES-256 / PBKDF2-HMAC-SHA512), and every cryptographic operation is recorded in a full audit trail. End-to-end workflow: generate a key pair on the phone, export the public key via QR code, encrypt a message on Windows, scan the encrypted QR code on the phone, and decrypt — all without the private key ever leaving the hardware-backed keystore.",
+  "imageUrl": "/images/project-poor-mans-hsm.svg",
+  "tags": ["Security", ".NET MAUI", "Android", "Cryptography", "RSA", "SQLCipher", "QR Code", "C#"],
+  "externalUrl": "https://github.com/jamppiharju/PoorMansHSM",
+  "year": 2024
+}
