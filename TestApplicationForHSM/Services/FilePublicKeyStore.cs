@@ -1,4 +1,5 @@
 using System.Text.Json;
+using PoorMansHSM.Domain;
 using TestApplicationForHSM.Interfaces;
 
 namespace TestApplicationForHSM.Services;
@@ -102,14 +103,7 @@ public class FilePublicKeyStore : IPublicKeyStore
             return null;
 
         // Expected format: "alias:publicKeyBase64"
-        var parts = qrContent.Split(':', 2);
-        if (parts.Length != 2)
-            return null;
-
-        var alias = parts[0].Trim();
-        var publicKey = parts[1].Trim();
-
-        if (string.IsNullOrWhiteSpace(alias) || string.IsNullOrWhiteSpace(publicKey))
+        if (!AliasedPayload.TryParse(qrContent, out var alias, out var publicKey))
             return null;
 
         // Validate that the public key is valid Base64

@@ -42,7 +42,7 @@ public partial class ScanCipherPage : ContentPage
 			// Must dispatch UI operations to main thread
 			MainThread.BeginInvokeOnMainThread(async () =>
 			{
-				await DisplayAlert("QR Code Scanned", "Cipher text loaded. Returning to main page.", "OK");
+				await DisplayAlertAsync("QR Code Scanned", "Cipher text loaded. Returning to main page.", "OK");
 				await Shell.Current.GoToAsync("..");
 			});
 		}

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using PoorMansHSM.Domain;
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Infrastructure.Data;
@@ -8,18 +8,16 @@ namespace PoorMansHSM.Maui;
 public partial class MainPage : ContentPage
 {
 	private readonly ICryptoService _cryptoService;
-	private readonly HsmDbContext _dbContext;
+	private readonly HsmDatabaseInitializer _databaseInitializer;
+	private bool _recoveryNoticeShown;
 	private string? _scannedCipher;
 	private List<KeyPair> _keyPairs = new();
 
-	public MainPage(ICryptoService cryptoService, HsmDbContext dbContext)
+	public MainPage(ICryptoService cryptoService, HsmDatabaseInitializer databaseInitializer)
 	{
 		InitializeComponent();
 		_cryptoService = cryptoService;
-		_dbContext = dbContext;
-		
-		// Ensure database is created
-		_dbContext.Database.EnsureCreated();
+		_databaseInitializer = databaseInitializer;
 	}
 
 	private async void OnGenerateKeyClicked(object sender, EventArgs e)
@@ -29,7 +27,7 @@ public partial class MainPage : ContentPage
 			var alias = KeyAliasEntry.Text?.Trim();
 			if (string.IsNullOrWhiteSpace(alias))
 			{
-				await DisplayAlert("Error", "Please enter a key alias", "OK");
+				await DisplayAlertAsync("Error", "Please enter a key alias", "OK");
 				return;
 			}
 
@@ -39,7 +37,7 @@ public partial class MainPage : ContentPage
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlert("Error", ex.Message, "OK");
+			await DisplayAlertAsync("Error", ex.Message, "OK");
 		}
 	}
 
@@ -75,7 +73,7 @@ public partial class MainPage : ContentPage
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlert("Error", ex.Message, "OK");
+			await DisplayAlertAsync("Error", ex.Message, "OK");
 		}
 	}
 
@@ -104,7 +102,7 @@ public partial class MainPage : ContentPage
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlert("Error", $"Failed to generate QR code: {ex.Message}", "OK");
+			await DisplayAlertAsync("Error", $"Failed to generate QR code: {ex.Message}", "OK");
 		}
 	}
 
@@ -154,7 +152,7 @@ public partial class MainPage : ContentPage
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlert("Error", ex.Message, "OK");
+			await DisplayAlertAsync("Error", ex.Message, "OK");
 		}
 	}
 
@@ -165,21 +163,17 @@ public partial class MainPage : ContentPage
 			var cipherText = CipherTextEditor.Text?.Trim();
 			if (string.IsNullOrWhiteSpace(cipherText))
 			{
-				await DisplayAlert("Error", "Please enter or scan encrypted data", "OK");
+				await DisplayAlertAsync("Error", "Please enter or scan encrypted data", "OK");
 				return;
 			}
 
 			// Parse the cipher text to extract alias and encrypted data
 			// Expected format: "alias:encryptedData"
-			var parts = cipherText.Split(':', 2);
-			if (parts.Length != 2)
+			if (!AliasedPayload.TryParse(cipherText, out var alias, out var encryptedData))
 			{
-				await DisplayAlert("Error", "Invalid cipher format. Expected: alias:encryptedData", "OK");
+				await DisplayAlertAsync("Error", "Invalid cipher format. Expected: alias:encryptedData", "OK");
 				return;
 			}
-
-			var alias = parts[0].Trim();
-			var encryptedData = parts[1].Trim();
 
 			var decrypted = await _cryptoService.DecryptAsync(alias, encryptedData);
 			ResultLabel.Text = $"Decrypted successfully!\n\nAlias: {alias}\n\nDecrypted text:\n{decrypted}";
@@ -187,15 +181,15 @@ public partial class MainPage : ContentPage
 		}
 		catch (KeyNotFoundException ex)
 		{
-			await DisplayAlert("Error", ex.Message, "OK");
+			await DisplayAlertAsync("Error", ex.Message, "OK");
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlert("Error", $"Decryption failed: {ex.Message}", "OK");
+			await DisplayAlertAsync("Error", $"Decryption failed: {ex.Message}", "OK");
 		}
 	}
 
-	protected override void OnAppearing()
+	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
 		
@@ -208,6 +202,15 @@ public partial class MainPage : ContentPage
 				CipherTextEditor.Text = _scannedCipher;
 				Preferences.Remove("ScannedCipher");
 			}
+		}
+
+		if (_databaseInitializer.RestoredKeyCount is int restoredKeys && !_recoveryNoticeShown)
+		{
+			_recoveryNoticeShown = true;
+			await DisplayAlertAsync(
+				"Database replaced",
+				$"The database could not be opened and was replaced. Keys found on this device: {restoredKeys}. The audit log and key dates were lost.",
+				"OK");
 		}
 	}
 }

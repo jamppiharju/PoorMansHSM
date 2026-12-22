@@ -1,0 +1,53 @@
+using System.Security.Cryptography;
+using System.Text;
+using PoorMansHSM.Domain.Interfaces;
+
+namespace PoorMansHSM.Infrastructure.Tests;
+
+/// <summary>
+/// Stands in for the Android Keystore, with the same key format and padding
+/// </summary>
+internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
+{
+    private readonly Dictionary<string, RSA> _keys = new();
+
+    /// <summary>
+    /// Aliases that exist in the key store but are not RSA key pairs
+    /// </summary>
+    public List<string> OtherAliases { get; } = new();
+
+    public Task<string> GenerateKeyPairAsync(string alias)
+    {
+        _keys[alias] = RSA.Create(2048);
+        return Task.FromResult(ExportPublicKey(alias));
+    }
+
+    public Task<string> DecryptAsync(string alias, string encryptedData)
+    {
+        var decrypted = _keys[alias].Decrypt(Convert.FromBase64String(encryptedData), RSAEncryptionPadding.OaepSHA1);
+        return Task.FromResult(Encoding.UTF8.GetString(decrypted));
+    }
+
+    public Task<string?> GetPublicKeyAsync(string alias) =>
+        Task.FromResult(_keys.ContainsKey(alias) ? ExportPublicKey(alias) : null);
+
+    public Task<bool> KeyExistsAsync(string alias) => Task.FromResult(_keys.ContainsKey(alias));
+
+    public Task DeleteKeyAsync(string alias)
+    {
+        _keys.Remove(alias);
+        return Task.CompletedTask;
+    }
+
+    public Task<IEnumerable<string>> GetAllKeyAliasesAsync() =>
+        Task.FromResult<IEnumerable<string>>(_keys.Keys.Concat(OtherAliases).ToList());
+
+    public void Dispose()
+    {
+        foreach (var key in _keys.Values)
+            key.Dispose();
+    }
+
+    private string ExportPublicKey(string alias) =>
+        Convert.ToBase64String(_keys[alias].ExportSubjectPublicKeyInfo());
+}

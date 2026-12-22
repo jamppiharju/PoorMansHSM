@@ -75,6 +75,7 @@ Android Keystore hardware-backed security only supports SHA-1 for the MGF1 (Mask
   - .NET MAUI workload (for Android development)
   - Windows Forms workload (for test application)
 - Android SDK (installed via Visual Studio MAUI workload)
+- An Android 6.0 (API 23) or later device or emulator
 
 ## Getting Started
 

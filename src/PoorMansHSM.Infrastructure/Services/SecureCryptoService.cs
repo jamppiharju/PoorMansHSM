@@ -40,9 +40,7 @@ public class SecureCryptoService : ICryptoService
             var existing = await _context.KeyPairs.FirstOrDefaultAsync(kp => kp.Alias == alias);
             if (existing != null)
             {
-                var errorMsg = $"Key pair with alias '{alias}' already exists";
-                await _auditLogger.LogKeyGenerationAsync(alias, false, errorMsg);
-                throw new InvalidOperationException(errorMsg);
+                throw new InvalidOperationException($"Key pair with alias '{alias}' already exists");
             }
 
             // Generate key in Android Keystore (hardware-backed)
@@ -53,7 +51,7 @@ public class SecureCryptoService : ICryptoService
             {
                 Alias = alias,
                 PublicKey = publicKey,
-                PrivateKey = "STORED_IN_ANDROID_KEYSTORE", // Placeholder - actual key is in Keystore
+                PrivateKey = KeyPair.StoredInKeystore,
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -120,9 +118,7 @@ public class SecureCryptoService : ICryptoService
             var keyPair = await GetKeyPairByAliasAsync(alias);
             if (keyPair == null)
             {
-                var errorMsg = $"Key pair with alias '{alias}' not found";
-                await _auditLogger.LogDecryptionAsync(alias, false, errorMsg);
-                throw new KeyNotFoundException(errorMsg);
+                throw new KeyNotFoundException($"Key pair with alias '{alias}' not found");
             }
 
             // Decrypt using Android Keystore
