@@ -1,110 +1,67 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:local="clr-namespace:PoorMansHSM.Maui"
              x:Class="PoorMansHSM.Maui.MainPage"
              Title="Poor Man's HSM">
-			 
+
     <ScrollView>
-        <VerticalStackLayout 
-            Spacing="20" 
-            Padding="30" 
-            VerticalOptions="Start">
+        <VerticalStackLayout Padding="20,24" Spacing="12">
 
-            <Label 
-                Text="Poor Man's HSM"
-                SemanticProperties.HeadingLevel="Level1"
-                FontSize="32"
-                FontAttributes="Bold"
-                HorizontalOptions="Center" 
-                Margin="0,20,0,10"/>
-            
-            <Label 
-                Text="Hardware Security Module on Android"
-                SemanticProperties.HeadingLevel="Level2"
-                FontSize="16"
-                HorizontalOptions="Center"
-                Margin="0,0,0,30" />
+            <Label Text="Read a message"
+                   SemanticProperties.HeadingLevel="Level1"
+                   FontSize="22"
+                   FontFamily="OpenSansSemibold" />
 
-            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Key Management" FontSize="20" FontAttributes="Bold" />
-                    
-                    <Entry x:Name="KeyAliasEntry" 
-                           Placeholder="Enter key alias" 
-                           FontSize="16" />
-                    
-                    <Button x:Name="GenerateKeyBtn"
-                            Text="Generate Key Pair"
-                            Clicked="OnGenerateKeyClicked"
-                            BackgroundColor="#0078D4"
-                            TextColor="White" />
-                    
-                    <Button x:Name="ListKeysBtn"
-                            Text="List All Keys"
-                            Clicked="OnListKeysClicked"
-                            BackgroundColor="#107C10"
-                            TextColor="White" />
-                    
-                    <VerticalStackLayout x:Name="KeyListContainer" IsVisible="False" Spacing="10">
-                        <Label Text="Select a key to view its public key QR code:" 
-                               FontSize="14" 
-                               Margin="0,10,0,0" />
-                        <Picker x:Name="KeyPicker" 
-                                Title="Select Key"
-                                SelectedIndexChanged="OnKeySelected"
-                                FontSize="16" />
-                        
-                        <VerticalStackLayout x:Name="QrCodeContainer" IsVisible="False" Spacing="10">
-                            <Label Text="Public Key QR Code" 
-                                   FontSize="16" 
-                                   FontAttributes="Bold"
-                                   HorizontalOptions="Center" />
-                            <Label x:Name="SelectedKeyAliasLabel" 
-                                   FontSize="14" 
-                                   HorizontalOptions="Center" />
-                            <Image x:Name="QrCodeImage"
-                                   HeightRequest="250"
-                                   WidthRequest="250"
-                                   HorizontalOptions="Center" />
-                        </VerticalStackLayout>
-                    </VerticalStackLayout>
-                </VerticalStackLayout>
-            </Frame>
+            <Button Text="Scan QR code"
+                    Clicked="OnScanClicked"
+                    FontSize="18"
+                    HeightRequest="60" />
 
-            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Decrypt Cipher" FontSize="20" FontAttributes="Bold" />
-                    
-                    <Button x:Name="ScanQRBtn"
-                            Text="Scan QR Code"
-                            Clicked="OnScanQRClicked"
-                            BackgroundColor="#5E2D79"
-                            TextColor="White" />
-                    
-                    <Editor x:Name="CipherTextEditor"
-                            Placeholder="Or paste encrypted data here"
-                            HeightRequest="100"
-                            FontSize="14" />
-                    
-                    <Button x:Name="DecryptBtn"
-                            Text="Decrypt"
-                            Clicked="OnDecryptClicked"
-                            BackgroundColor="#D83B01"
-                            TextColor="White" />
-                </VerticalStackLayout>
-            </Frame>
+            <Button Text="Paste message"
+                    Clicked="OnPasteClicked"
+                    Style="{StaticResource SecondaryButton}"
+                    HeightRequest="48" />
 
-            <Frame BorderColor="LightGray" CornerRadius="10" Padding="15" Margin="0,10">
-                <VerticalStackLayout Spacing="10">
-                    <Label Text="Result" FontSize="20" FontAttributes="Bold" />
-                    <Label x:Name="ResultLabel" 
-                           Text="Results will appear here"
-                           FontSize="14"
-                           LineBreakMode="WordWrap" />
-                </VerticalStackLayout>
-            </Frame>
+            <Grid ColumnDefinitions="*,Auto" Margin="0,28,0,0">
+                <Label Text="Your keys"
+                       SemanticProperties.HeadingLevel="Level1"
+                       FontSize="22"
+                       FontFamily="OpenSansSemibold"
+                       VerticalOptions="Center" />
+                <Button Grid.Column="1"
+                        Text="New key"
+                        Clicked="OnNewKeyClicked"
+                        Style="{StaticResource SecondaryButton}"
+                        MinimumHeightRequest="48" />
+            </Grid>
+
+            <Label x:Name="NoKeysLabel"
+                   IsVisible="False"
+                   Text="You have no keys yet. Create one and show its QR code to whoever wants to send you encrypted messages."
+                   Style="{StaticResource SecondaryText}" />
+
+            <VerticalStackLayout x:Name="KeyList" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="local:KeyListItem">
+                        <Border Padding="16,12"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="{AppThemeBinding Light={StaticResource LightGray}, Dark={StaticResource DarkGray}}"
+                                SemanticProperties.Description="{Binding Alias}"
+                                SemanticProperties.Hint="Shows the QR code">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnKeyTapped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Alias}" FontSize="17" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Details}" Style="{StaticResource SecondaryText}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
 
         </VerticalStackLayout>
     </ScrollView>
- 
+
 </ContentPage>

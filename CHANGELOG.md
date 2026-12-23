@@ -1,5 +1,19 @@
 # Changelog - Security Implementation
 
+## Unreleased
+
+- **Added** unlock with fingerprint, face or screen lock before every decryption. New keys enforce it in the Android Keystore; keys from earlier versions need to be replaced to get the same protection
+- **Added** a page for each key with QR code, sharing, protection status and deletion
+- **Added** a message page that blocks screenshots and clears the message when you leave the app
+- **Changed** the start page: scan or paste to read a message directly, with the key list always visible
+- **Changed** the Android app to .NET MAUI 10.0.110 and ZXing.Net.Maui 0.10.4
+- **Changed** the minimum Android version to 6.0 (API 23), which the Keystore code requires
+- **Fixed** key aliases that contain a colon, such as `jobb:mail`
+- **Fixed** the app not starting after a backup restore: app data is no longer backed up, and a database that can't be decrypted is set aside and rebuilt from the keys in the Android Keystore
+- **Fixed** schema upgrades: migrations are applied at startup, also to databases created by earlier versions
+- **Fixed** failed operations being written twice to the audit log
+- **Fixed** "Send QR Code" via Signal copying a placeholder text instead of the image
+
 ## [2.0.0-security] - 2026-01-08
 
 ### ?? Security Features Added

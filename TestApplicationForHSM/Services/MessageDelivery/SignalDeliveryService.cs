@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Web;
 
 namespace TestApplicationForHSM.Services.MessageDelivery;
 
@@ -28,41 +27,10 @@ public class SignalDeliveryService : BaseMessageDeliveryService
     {
         try
         {
-            // Signal supports sgnl:// URL scheme for installed app
-            // Format: sgnl://signal.me/#p/+phonenumber
-            
-            var phoneNumber = FormatPhoneNumber(recipient);
-            
-            // Try Signal URL scheme first
-            var signalUrl = $"sgnl://signal.me/#p/{phoneNumber}";
-            
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = signalUrl,
-                    UseShellExecute = true
-                });
-                
-                // Copy message to clipboard since Signal URL doesn't support text parameter
-                Clipboard.SetText(encryptedMessage);
-                
-                return Task.FromResult(true);
-            }
-            catch
-            {
-                // Signal app not installed, open Signal.me link instead
-                var webUrl = $"https://signal.me/#p/{phoneNumber}";
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = webUrl,
-                    UseShellExecute = true
-                });
-                
-                Clipboard.SetText(encryptedMessage);
-                
-                return Task.FromResult(true);
-            }
+            // Signal URLs don't support a text parameter, so the user pastes the message
+            Clipboard.SetText(encryptedMessage);
+            OpenChat(recipient);
+            return Task.FromResult(true);
         }
         catch
         {
@@ -72,9 +40,44 @@ public class SignalDeliveryService : BaseMessageDeliveryService
 
     public override Task<bool> SendQrCodeAsync(string recipient, byte[] qrCodeImage)
     {
-        // Signal doesn't support direct image sending via URL scheme
-        // Copy the encrypted message to clipboard and open Signal
-        return SendMessageAsync(recipient, "[QR code image - please paste from clipboard]");
+        try
+        {
+            // Signal URLs don't support images either, so the user pastes the QR code
+            using var ms = new MemoryStream(qrCodeImage);
+            using var image = Image.FromStream(ms);
+            Clipboard.SetImage(image);
+            OpenChat(recipient);
+            return Task.FromResult(true);
+        }
+        catch
+        {
+            return Task.FromResult(false);
+        }
+    }
+
+    private static void OpenChat(string recipient)
+    {
+        var phoneNumber = FormatPhoneNumber(recipient);
+
+        try
+        {
+            // Format: sgnl://signal.me/#p/+phonenumber
+            OpenUrl($"sgnl://signal.me/#p/{phoneNumber}");
+        }
+        catch
+        {
+            // Signal app not installed, open Signal.me link instead
+            OpenUrl($"https://signal.me/#p/{phoneNumber}");
+        }
+    }
+
+    private static void OpenUrl(string url)
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = url,
+            UseShellExecute = true
+        });
     }
 
     private static string FormatPhoneNumber(string phoneNumber)

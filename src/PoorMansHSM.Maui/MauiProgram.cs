@@ -51,12 +51,15 @@ public static class MauiProgram
 #endif
 
 		// Register services
+		builder.Services.AddSingleton<HsmDatabaseInitializer>();
 		builder.Services.AddScoped<ISecurityAuditLogger, SecurityAuditLogger>();
 		builder.Services.AddScoped<ICryptoService, SecureCryptoService>();
 		
 		// Register pages
 		builder.Services.AddTransient<MainPage>();
 		builder.Services.AddTransient<ScanCipherPage>();
+		builder.Services.AddTransient<KeyPage>();
+		builder.Services.AddTransient<MessagePage>();
 
 		var app = builder.Build();
 
@@ -64,7 +67,8 @@ public static class MauiProgram
 		using (var scope = app.Services.CreateScope())
 		{
 			var dbContext = scope.ServiceProvider.GetRequiredService<HsmDbContext>();
-			dbContext.Database.EnsureCreated();
+			var initializer = scope.ServiceProvider.GetRequiredService<HsmDatabaseInitializer>();
+			Task.Run(() => initializer.InitializeAsync(dbContext)).GetAwaiter().GetResult();
 		}
 
 		return app;

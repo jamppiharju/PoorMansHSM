@@ -23,7 +23,7 @@ public async Task<string> GenerateKeyPairAsync(string alias)
         .SetKeySize(2048)
         .SetDigests(KeyProperties.DigestSha256, KeyProperties.DigestSha512)
         .SetEncryptionPaddings(KeyProperties.EncryptionPaddingRsaOaep)
-        .SetUserAuthenticationRequired(false) // Can enable for biometric auth
+        .SetUserAuthenticationRequired(true)
         .Build();
     
     keyPairGenerator.Initialize(builder);
@@ -39,20 +39,9 @@ public async Task<string> GenerateKeyPairAsync(string alias)
 - **Cryptographic Operations**: Performed within the secure boundary
 - **Algorithm**: RSA 2048-bit with OAEP-SHA256 padding
 
-### Enabling Biometric Authentication
+### Unlock Before Decryption
 
-To require fingerprint/face unlock for key usage, change:
-
-```csharp
-.SetUserAuthenticationRequired(false)
-```
-
-to:
-
-```csharp
-.SetUserAuthenticationRequired(true)
-.SetUserAuthenticationValidityDurationSeconds(30) // Valid for 30 seconds after auth
-```
+`AndroidSecureKeyStore.DecryptAsync` shows a `BiometricPrompt` (see `UnlockPrompt.cs`). On Android 11 and later the prompt authorizes one specific `Cipher`, so each decryption needs its own unlock. Earlier versions can't combine that with the screen lock, so there the key is usable for 10 seconds after an unlock.
 
 ## Database Encryption (SQLCipher)
 
@@ -359,7 +348,7 @@ Assert.Contains(logs, l => l.Operation == "KeyDeletion");
 
 ## Security Checklist for Production
 
-- [ ] Enable user authentication for keystore access (`SetUserAuthenticationRequired(true)`)
+- [x] Enable user authentication for keystore access (`SetUserAuthenticationRequired(true)`)
 - [ ] Implement key rotation policies (e.g., yearly)
 - [ ] Set up audit log monitoring and alerting
 - [ ] Implement rate limiting for decryption operations

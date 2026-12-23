@@ -88,4 +88,14 @@ public class CryptoService : ICryptoService
 
         return Convert.ToBase64String(encryptedBytes);
     }
+
+    public async Task DeleteKeyPairAsync(string alias)
+    {
+        var keyPair = await GetKeyPairByAliasAsync(alias);
+        if (keyPair == null)
+            return;
+
+        _context.KeyPairs.Remove(keyPair);
+        await _context.SaveChangesAsync();
+    }
 }

@@ -7,7 +7,7 @@
     Shell.FlyoutBehavior="Disabled">
 
     <ShellContent
-        Title="Home"
+        Title="Poor Man's HSM"
         ContentTemplate="{DataTemplate local:MainPage}"
         Route="MainPage" />
 

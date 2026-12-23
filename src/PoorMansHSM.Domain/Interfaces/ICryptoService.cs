@@ -28,5 +28,10 @@ public interface ICryptoService
     /// Encrypts data using the public key from the specified key pair
     /// </summary>
     Task<string> EncryptAsync(string alias, string data);
+
+    /// <summary>
+    /// Permanently deletes a key pair
+    /// </summary>
+    Task DeleteKeyPairAsync(string alias);
 }
 

@@ -38,6 +38,17 @@ This document summarizes the current security profile of the PoorMansHSM applica
    - Audit logs are stored in encrypted database
    - Implementation: `SecurityAuditLogger` service with `SecurityAuditLog` entity
 
+6. **Unlock Before Decryption**
+   - New keys require fingerprint, face or screen lock (`SetUserAuthenticationRequired(true)`)
+   - Android 11 and later: every decryption needs its own unlock, enforced by the Keystore
+   - Android 6 to 10: an unlock is valid for 10 seconds, enforced by the Keystore
+   - Keys created by earlier versions can't be changed. The app asks for an unlock before using them, but the Keystore doesn't enforce it. The key's page says so.
+   - Android makes the keys permanently unusable if the screen lock is turned off
+
+7. **Protected Message View**
+   - Decrypted messages can't be captured in screenshots or seen in the list of recent apps
+   - The message is cleared when the user hides it or leaves the app
+
 ## Architecture Overview
 
 ### Key Storage
@@ -85,14 +96,13 @@ This document summarizes the current security profile of the PoorMansHSM applica
 
 While the major security features have been implemented, consider these additional hardening measures for production:
 
-1. **Biometric Authentication** - Enable user authentication for key access using `SetUserAuthenticationRequired(true)` in Android Keystore configuration
-2. **Key Rotation** - Implement periodic key rotation policies
-3. **Remote Attestation** - Add device integrity verification (SafetyNet/Play Integrity)
-4. **Audit Log Export** - Implement secure export mechanism for audit logs
-5. **Rate Limiting** - Add rate limiting for decryption operations to prevent brute force
-6. **Certificate Pinning** - If adding network features, implement certificate pinning
-7. **Root Detection** - Detect and warn users on rooted devices
-8. **Tamper Detection** - Implement application integrity checks
+1. **Key Rotation** - Implement periodic key rotation policies
+2. **Remote Attestation** - Add device integrity verification (SafetyNet/Play Integrity)
+3. **Audit Log Export** - Implement secure export mechanism for audit logs
+4. **Rate Limiting** - Add rate limiting for decryption operations to prevent brute force
+5. **Certificate Pinning** - If adding network features, implement certificate pinning
+6. **Root Detection** - Detect and warn users on rooted devices
+7. **Tamper Detection** - Implement application integrity checks
 
 ## Testing Security Features
 
