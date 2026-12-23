@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:local="clr-namespace:PoorMansHSM.Maui"
+             xmlns:entities="clr-namespace:PoorMansHSM.Domain.Entities;assembly=PoorMansHSM.Domain"
              x:Class="PoorMansHSM.Maui.MainPage"
              Title="Poor Man's HSM">
 
@@ -18,10 +19,48 @@
                     FontSize="18"
                     HeightRequest="60" />
 
-            <Button Text="Paste message"
+            <Button Text="Paste"
                     Clicked="OnPasteClicked"
                     Style="{StaticResource SecondaryButton}"
                     HeightRequest="48" />
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,28,0,0">
+                <Label Text="Write a message"
+                       SemanticProperties.HeadingLevel="Level1"
+                       FontSize="22"
+                       FontFamily="OpenSansSemibold"
+                       VerticalOptions="Center" />
+                <Button Grid.Column="1"
+                        Text="Add contact"
+                        Clicked="OnScanClicked"
+                        Style="{StaticResource SecondaryButton}"
+                        MinimumHeightRequest="48" />
+            </Grid>
+
+            <Label x:Name="NoContactsLabel"
+                   IsVisible="False"
+                   Text="Scan the QR code of someone's key to add them. Then you can write to them."
+                   Style="{StaticResource SecondaryText}" />
+
+            <VerticalStackLayout x:Name="ContactList" Spacing="8">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="entities:Contact">
+                        <Border Padding="16,12"
+                                StrokeShape="RoundRectangle 8"
+                                Stroke="{AppThemeBinding Light={StaticResource LightGray}, Dark={StaticResource DarkGray}}"
+                                SemanticProperties.Description="{Binding Name}"
+                                SemanticProperties.Hint="Writes a message">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnContactTapped" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Name}" FontSize="17" LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding KeyAlias, StringFormat='Key: {0}'}" Style="{StaticResource SecondaryText}" LineBreakMode="TailTruncation" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
 
             <Grid ColumnDefinitions="*,Auto" Margin="0,28,0,0">
                 <Label Text="Your keys"

@@ -49,7 +49,9 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 	private async void OnAppLeft(object? sender, EventArgs e)
 	{
 		MessageLabel.Text = string.Empty;
-		await Shell.Current.GoToAsync("..", animate: false);
+		// The page may already be gone, if the phone went online
+		if (Shell.Current?.CurrentPage == this)
+			await Shell.Current.GoToAsync("..", animate: false);
 	}
 
 	private async void OnHideClicked(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");

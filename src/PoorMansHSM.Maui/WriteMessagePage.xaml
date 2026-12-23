@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="PoorMansHSM.Maui.WriteMessagePage"
+             Title="Write a message">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24" Spacing="12">
+
+            <Label x:Name="NameLabel"
+                   SemanticProperties.HeadingLevel="Level1"
+                   FontSize="22"
+                   FontFamily="OpenSansSemibold" />
+
+            <Editor x:Name="MessageEditor"
+                    Placeholder="Message"
+                    SemanticProperties.Description="Message"
+                    HeightRequest="180"
+                    FontSize="18"
+                    IsSpellCheckEnabled="False"
+                    IsTextPredictionEnabled="False"
+                    TextChanged="OnMessageChanged" />
+
+            <Label x:Name="LengthLabel" Style="{StaticResource SecondaryText}" HorizontalOptions="End" />
+
+            <Button x:Name="EncryptButton"
+                    Text="Create QR code"
+                    Clicked="OnEncryptClicked"
+                    IsEnabled="False"
+                    FontSize="18"
+                    HeightRequest="60" />
+
+            <Button Text="Delete contact"
+                    Clicked="OnDeleteClicked"
+                    Style="{StaticResource DangerButton}"
+                    Margin="0,28,0,0"
+                    HeightRequest="48" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

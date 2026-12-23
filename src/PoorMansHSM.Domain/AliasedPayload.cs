@@ -9,6 +9,8 @@ public static class AliasedPayload
 {
     private const char Separator = ':';
 
+    public static string Format(string alias, string data) => $"{alias}{Separator}{data}";
+
     /// <summary>
     /// Splits the text at the last separator. Base64 never contains a colon, but an alias can.
     /// </summary>

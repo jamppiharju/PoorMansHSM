@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="PoorMansHSM.Maui.OnlinePage"
+             Title="Locked">
+
+    <VerticalStackLayout Padding="32" Spacing="16" VerticalOptions="Center">
+        <Label Text="Locked: this phone is online"
+               SemanticProperties.HeadingLevel="Level1"
+               FontSize="26"
+               FontFamily="OpenSansSemibold"
+               HorizontalTextAlignment="Center" />
+        <Label Text="Your keys and messages can't be used while the phone has a network connection. Turn off Wi-Fi and mobile data, or turn on airplane mode."
+               FontSize="17"
+               HorizontalTextAlignment="Center" />
+        <Label Text="The app opens again as soon as the phone is offline. Your keys are still here."
+               Style="{StaticResource SecondaryText}"
+               HorizontalTextAlignment="Center" />
+        <Button Text="Open network settings" Clicked="OnSettingsClicked" HeightRequest="48" />
+    </VerticalStackLayout>
+
+</ContentPage>

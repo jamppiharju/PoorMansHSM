@@ -13,7 +13,7 @@
                    FontFamily="OpenSansSemibold"
                    HorizontalTextAlignment="Center" />
 
-            <Label Text="Let the sender scan this code. It only contains the public key, so it is safe to share."
+            <Label Text="Let others scan this code with their app, so they can write to you. It only contains the public key, so it is safe to share."
                    Style="{StaticResource SecondaryText}"
                    HorizontalTextAlignment="Center" />
 

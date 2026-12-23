@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="PoorMansHSM.Maui.SealedMessagePage"
+             Title="Encrypted message">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20,24" Spacing="16">
+
+            <Label x:Name="NameLabel"
+                   SemanticProperties.HeadingLevel="Level1"
+                   FontSize="22"
+                   FontFamily="OpenSansSemibold"
+                   HorizontalTextAlignment="Center" />
+
+            <Label x:Name="HelpLabel"
+                   Style="{StaticResource SecondaryText}"
+                   HorizontalTextAlignment="Center" />
+
+            <!-- QR codes need a light margin to be readable, also in dark mode -->
+            <Border BackgroundColor="White"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="16"
+                    HorizontalOptions="Center">
+                <Image x:Name="QrCodeImage"
+                       WidthRequest="300"
+                       HeightRequest="300"
+                       SemanticProperties.Description="QR code with the encrypted message" />
+            </Border>
+
+            <Button Text="Done" Clicked="OnDoneClicked" HeightRequest="48" />
+
+            <Button Text="Share as text"
+                    Clicked="OnShareClicked"
+                    Style="{StaticResource SecondaryButton}"
+                    HeightRequest="48" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

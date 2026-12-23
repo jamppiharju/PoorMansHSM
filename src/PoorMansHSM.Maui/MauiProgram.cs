@@ -50,16 +50,21 @@ public static class MauiProgram
 		throw new PlatformNotSupportedException("Secure key store is only supported on Android");
 #endif
 
+		builder.Services.AddSingleton<INetworkGuard, PoorMansHSM.Maui.Platforms.Android.Services.AndroidNetworkGuard>();
+
 		// Register services
 		builder.Services.AddSingleton<HsmDatabaseInitializer>();
 		builder.Services.AddScoped<ISecurityAuditLogger, SecurityAuditLogger>();
 		builder.Services.AddScoped<ICryptoService, SecureCryptoService>();
+		builder.Services.AddScoped<IContactService, ContactService>();
 		
 		// Register pages
 		builder.Services.AddTransient<MainPage>();
 		builder.Services.AddTransient<ScanCipherPage>();
 		builder.Services.AddTransient<KeyPage>();
 		builder.Services.AddTransient<MessagePage>();
+		builder.Services.AddTransient<WriteMessagePage>();
+		builder.Services.AddTransient<SealedMessagePage>();
 
 		var app = builder.Build();
 

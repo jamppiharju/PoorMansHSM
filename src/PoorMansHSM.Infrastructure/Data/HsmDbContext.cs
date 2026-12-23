@@ -10,6 +10,7 @@ public class HsmDbContext : DbContext
     }
 
     public DbSet<KeyPair> KeyPairs { get; set; } = null!;
+    public DbSet<Contact> Contacts { get; set; } = null!;
     public DbSet<SecurityAuditLog> SecurityAuditLogs { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -23,6 +24,16 @@ public class HsmDbContext : DbContext
             entity.HasIndex(e => e.Alias).IsUnique();
             entity.Property(e => e.PublicKey).IsRequired();
             entity.Property(e => e.PrivateKey).IsRequired();
+            entity.Property(e => e.CreatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<Contact>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(e => e.Name).IsUnique();
+            entity.Property(e => e.KeyAlias).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.PublicKey).IsRequired();
             entity.Property(e => e.CreatedAt).IsRequired();
         });
 

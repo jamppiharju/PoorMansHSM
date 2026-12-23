@@ -2,6 +2,7 @@ using PoorMansHSM.Domain;
 using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Infrastructure.Data;
+using Contact = PoorMansHSM.Domain.Entities.Contact;
 
 namespace PoorMansHSM.Maui;
 
@@ -24,6 +25,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
 	private const int MaxAliasLength = 100;
 
 	private readonly ICryptoService _cryptoService;
+	private readonly IContactService _contactService;
 	private readonly HsmDatabaseInitializer _databaseInitializer;
 
 	// The services share one database context, which can only do one thing at a time
@@ -31,10 +33,11 @@ public partial class MainPage : ContentPage, IQueryAttributable
 	private bool _isBusy;
 	private bool _recoveryNoticeShown;
 
-	public MainPage(ICryptoService cryptoService, HsmDatabaseInitializer databaseInitializer)
+	public MainPage(ICryptoService cryptoService, IContactService contactService, HsmDatabaseInitializer databaseInitializer)
 	{
 		InitializeComponent();
 		_cryptoService = cryptoService;
+		_contactService = contactService;
 		_databaseInitializer = databaseInitializer;
 	}
 
@@ -44,11 +47,11 @@ public partial class MainPage : ContentPage, IQueryAttributable
 
 		try
 		{
-			await RefreshKeysAsync();
+			await RefreshAsync();
 		}
 		catch (Exception ex)
 		{
-			await DisplayAlertAsync("Could not show your keys", ex.Message, "OK");
+			await DisplayAlertAsync("Could not show your keys and contacts", ex.Message, "OK");
 		}
 
 		if (_databaseInitializer.RestoredKeyCount is int restoredKeys && !_recoveryNoticeShown)
@@ -67,7 +70,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
 		if (query.TryGetValue(ScannedTextParameter, out var value) && value is string scannedText)
-			Dispatcher.Dispatch(async () => await RunAsync(() => ReadMessageAsync(scannedText)));
+			Dispatcher.Dispatch(async () => await RunAsync(() => OpenAsync(scannedText)));
 	}
 
 	private async void OnScanClicked(object sender, EventArgs e) => await RunAsync(async () =>
@@ -84,7 +87,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
 
 	private async void OnPasteClicked(object sender, EventArgs e) => await RunAsync(async () =>
 	{
-		await ReadMessageAsync(await Clipboard.Default.GetTextAsync());
+		await OpenAsync(await Clipboard.Default.GetTextAsync());
 	});
 
 	private async void OnNewKeyClicked(object sender, EventArgs e) => await RunAsync(async () =>
@@ -108,16 +111,60 @@ public partial class MainPage : ContentPage, IQueryAttributable
 			await ShowKeyAsync(item.Key);
 	});
 
+	private async void OnContactTapped(object sender, TappedEventArgs e) => await RunAsync(async () =>
+	{
+		if (sender is BindableObject { BindingContext: Contact contact })
+			await WriteToAsync(contact);
+	});
+
+	private static Task WriteToAsync(Contact contact) =>
+		Shell.Current.GoToAsync(nameof(WriteMessagePage), new ShellNavigationQueryParameters { [WriteMessagePage.ContactParameter] = contact });
+
 	private static Task ShowKeyAsync(KeyPair keyPair) =>
 		Shell.Current.GoToAsync(nameof(KeyPage), new ShellNavigationQueryParameters { [KeyPage.KeyParameter] = keyPair });
 
-	private async Task ReadMessageAsync(string? text)
+	/// <summary>
+	/// Reads a message, or adds a contact if the text is a public key
+	/// </summary>
+	private async Task OpenAsync(string? text)
 	{
-		if (!AliasedPayload.TryParse(text, out var alias, out var encryptedData))
+		if (!AliasedPayload.TryParse(text, out var alias, out var data))
+			await DisplayAlertAsync("Nothing to read", "Scan or copy a whole encrypted message or public key and try again.", "OK");
+		else if (PublicKeyCipher.IsPublicKey(data))
+			await AddContactAsync(alias, data);
+		else
+			await ReadMessageAsync(alias, data);
+	}
+
+	private async Task AddContactAsync(string keyAlias, string publicKey)
+	{
+		var ownKeys = await WithDatabaseAsync(_cryptoService.GetAllKeyPairsAsync);
+		if (ownKeys.Any(key => key.PublicKey == publicKey))
 		{
-			await DisplayAlertAsync("No message found", "Scan or copy the whole encrypted message and try again.", "OK");
+			await DisplayAlertAsync("This is your own key", $"Let someone else scan the QR code of '{keyAlias}', so they can write to you.", "OK");
 			return;
 		}
+
+		var contact = await WithDatabaseAsync(() => _contactService.FindByPublicKeyAsync(publicKey));
+		if (contact == null)
+		{
+			var name = (await DisplayPromptAsync(
+				"New contact",
+				"This is a public key. Whose is it?",
+				accept: "Save",
+				maxLength: MaxAliasLength,
+				initialValue: keyAlias))?.Trim();
+			if (string.IsNullOrEmpty(name))
+				return;
+
+			contact = await WithDatabaseAsync(() => _contactService.AddAsync(name, keyAlias, publicKey));
+		}
+
+		await WriteToAsync(contact);
+	}
+
+	private async Task ReadMessageAsync(string alias, string encryptedData)
+	{
 
 		string message;
 		try
@@ -137,7 +184,7 @@ public partial class MainPage : ContentPage, IQueryAttributable
 		});
 	}
 
-	private async Task RefreshKeysAsync()
+	private async Task RefreshAsync()
 	{
 		var keys = (await WithDatabaseAsync(_cryptoService.GetAllKeyPairsAsync))
 			.Select(key => new KeyListItem(key))
@@ -145,6 +192,10 @@ public partial class MainPage : ContentPage, IQueryAttributable
 
 		BindableLayout.SetItemsSource(KeyList, keys);
 		NoKeysLabel.IsVisible = keys.Count == 0;
+
+		var contacts = await WithDatabaseAsync(_contactService.GetAllAsync);
+		BindableLayout.SetItemsSource(ContactList, contacts);
+		NoContactsLabel.IsVisible = contacts.Count == 0;
 	}
 
 	private async Task<T> WithDatabaseAsync<T>(Func<Task<T>> operation)
