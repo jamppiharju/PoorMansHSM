@@ -1,0 +1,62 @@
+using PoorMansHSM.Maui.Platforms.Android;
+
+namespace PoorMansHSM.Maui;
+
+/// <summary>
+/// Shows a decrypted message until the user hides it or leaves the app
+/// </summary>
+public partial class MessagePage : ContentPage, IQueryAttributable
+{
+	public const string AliasParameter = "Alias";
+	public const string MessageParameter = "Message";
+
+	private Window? _window;
+
+	public MessagePage()
+	{
+		InitializeComponent();
+	}
+
+	public void ApplyQueryAttributes(IDictionary<string, object> query)
+	{
+		if (query.TryGetValue(AliasParameter, out var alias))
+			AliasLabel.Text = $"Encrypted for {alias}";
+		if (query.TryGetValue(MessageParameter, out var message))
+			MessageLabel.Text = message as string;
+	}
+
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		ScreenPrivacy.SetScreenshotsBlocked(true);
+
+		// The page's own Window property is not set yet at this point
+		_window = Application.Current!.Windows[0];
+		_window.Stopped += OnAppLeft;
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		MessageLabel.Text = string.Empty;
+		ScreenPrivacy.SetScreenshotsBlocked(false);
+
+		if (_window != null)
+			_window.Stopped -= OnAppLeft;
+		_window = null;
+	}
+
+	private async void OnAppLeft(object? sender, EventArgs e)
+	{
+		MessageLabel.Text = string.Empty;
+		await Shell.Current.GoToAsync("..", animate: false);
+	}
+
+	private async void OnHideClicked(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+
+	private void OnCopyClicked(object sender, EventArgs e)
+	{
+		ScreenPrivacy.CopySensitiveText(MessageLabel.Text);
+		CopyButton.Text = "Copied";
+	}
+}

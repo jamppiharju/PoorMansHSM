@@ -3,6 +3,7 @@ using Java.Security;
 using Javax.Crypto;
 using PoorMansHSM.Domain.Interfaces;
 using System.Text;
+using KeyProtection = PoorMansHSM.Domain.Interfaces.KeyProtection;
 
 namespace PoorMansHSM.Maui.Platforms.Android.Services;
 
@@ -16,6 +17,7 @@ public class AndroidSecureKeyStore : ISecureKeyStore
     // Use OAEP with SHA-1 - compatible with .NET's RSAEncryptionPadding.OaepSHA1
     private const string TransformationAlgorithm = "RSA/ECB/OAEPWithSHA-1AndMGF1Padding";
     private const int KeySize = 2048;
+    private const int UnlockSecondsBeforeAndroid11 = 10;
 
     private readonly KeyStore _keyStore;
 
@@ -27,6 +29,9 @@ public class AndroidSecureKeyStore : ISecureKeyStore
 
     public async Task<string> GenerateKeyPairAsync(string alias)
     {
+        if (!UnlockPrompt.HasScreenLock)
+            throw new InvalidOperationException("Turn on a screen lock (PIN, pattern or password) in the phone's settings first. It is what protects your keys.");
+
         return await Task.Run(() =>
         {
             try
@@ -48,10 +53,19 @@ public class AndroidSecureKeyStore : ISecureKeyStore
                     .SetKeySize(KeySize)
                     .SetDigests(KeyProperties.DigestSha1, KeyProperties.DigestSha256, KeyProperties.DigestSha512)
                     .SetEncryptionPaddings(KeyProperties.EncryptionPaddingRsaOaep)
-                    .SetUserAuthenticationRequired(false) // Can be enabled for biometric auth
-                    .Build();
+                    .SetUserAuthenticationRequired(true);
 
-                keyPairGenerator.Initialize(builder);
+                if (OperatingSystem.IsAndroidVersionAtLeast(30))
+                {
+                    // 0 seconds: every decryption needs its own unlock
+                    builder.SetUserAuthenticationParameters(0, (int)(KeyPropertiesAuthType.BiometricStrong | KeyPropertiesAuthType.DeviceCredential));
+                }
+                else
+                {
+                    builder.SetUserAuthenticationValidityDurationSeconds(UnlockSecondsBeforeAndroid11);
+                }
+
+                keyPairGenerator.Initialize(builder.Build());
                 var keyPair = keyPairGenerator.GenerateKeyPair()!;
 
                 // Export public key
@@ -67,35 +81,74 @@ public class AndroidSecureKeyStore : ISecureKeyStore
 
     public async Task<string> DecryptAsync(string alias, string encryptedData)
     {
+        try
+        {
+            var privateKey = await Task.Run(() => GetPrivateKey(alias));
+            var requiresUnlock = GetKeyInfo(privateKey).IsUserAuthenticationRequired;
+
+            // Use standard OAEP with SHA-1 - matches .NET's RSAEncryptionPadding.OaepSHA1
+            var cipher = Cipher.GetInstance(TransformationAlgorithm)!;
+
+            if (requiresUnlock && OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                // The unlock is tied to this one decryption
+                cipher.Init(CipherMode.DecryptMode, privateKey);
+                await UnlockPrompt.ShowAsync(alias, cipher);
+            }
+            else
+            {
+                // Keys from earlier versions have no lock of their own, so the app asks instead
+                if (requiresUnlock || UnlockPrompt.HasScreenLock)
+                    await UnlockPrompt.ShowAsync(alias, cipher: null);
+                cipher.Init(CipherMode.DecryptMode, privateKey);
+            }
+
+            return await Task.Run(() =>
+            {
+                var decryptedBytes = cipher.DoFinal(Convert.FromBase64String(encryptedData))!;
+                return Encoding.UTF8.GetString(decryptedBytes);
+            });
+        }
+        catch (KeyPermanentlyInvalidatedException ex)
+        {
+            throw new InvalidOperationException(
+                $"The key '{alias}' stopped working when the screen lock was turned off. Create a new key.", ex);
+        }
+        catch (Exception ex) when (ex is GeneralSecurityException or FormatException)
+        {
+            throw new InvalidOperationException(
+                $"The message could not be decrypted with the key '{alias}'. It may be damaged, or encrypted for an older key with the same name.", ex);
+        }
+    }
+
+    public async Task<KeyProtection> GetProtectionAsync(string alias)
+    {
         return await Task.Run(() =>
         {
-            try
-            {
-                if (!_keyStore.ContainsAlias(alias))
-                {
-                    throw new KeyNotFoundException($"Key with alias '{alias}' not found in Android Keystore");
-                }
+            var info = GetKeyInfo(GetPrivateKey(alias));
+            var isHardwareBacked = OperatingSystem.IsAndroidVersionAtLeast(31)
+                ? info.SecurityLevel is (int)KeyStoreSecurityLevel.TrustedEnvironment
+                    or (int)KeyStoreSecurityLevel.Strongbox
+                    or (int)KeyStoreSecurityLevel.UnknownSecure
+                : info.IsInsideSecureHardware;
 
-                var privateKeyEntry = _keyStore.GetEntry(alias, null) as KeyStore.PrivateKeyEntry;
-                if (privateKeyEntry == null)
-                {
-                    throw new InvalidOperationException($"Key '{alias}' is not a private key entry");
-                }
-
-                // Use standard OAEP with SHA-1 - matches .NET's RSAEncryptionPadding.OaepSHA1
-                var cipher = Cipher.GetInstance(TransformationAlgorithm)!;
-                cipher.Init(CipherMode.DecryptMode, privateKeyEntry.PrivateKey);
-
-                var encryptedBytes = Convert.FromBase64String(encryptedData);
-                var decryptedBytes = cipher.DoFinal(encryptedBytes)!;
-
-                return Encoding.UTF8.GetString(decryptedBytes);
-            }
-            catch (Exception ex) when (ex is not KeyNotFoundException)
-            {
-                throw new InvalidOperationException($"Decryption failed: {ex.Message}", ex);
-            }
+            return new KeyProtection(info.IsUserAuthenticationRequired, isHardwareBacked);
         });
+    }
+
+    private IPrivateKey GetPrivateKey(string alias)
+    {
+        if (!_keyStore.ContainsAlias(alias))
+            throw new KeyNotFoundException($"Key with alias '{alias}' not found in Android Keystore");
+
+        return (_keyStore.GetEntry(alias, null) as KeyStore.PrivateKeyEntry)?.PrivateKey
+            ?? throw new InvalidOperationException($"The key '{alias}' can no longer be used");
+    }
+
+    private static KeyInfo GetKeyInfo(IPrivateKey privateKey)
+    {
+        var factory = KeyFactory.GetInstance(privateKey.Algorithm!, AndroidKeyStore)!;
+        return (KeyInfo)factory.GetKeySpec(privateKey, Java.Lang.Class.FromType(typeof(KeyInfo)))!;
     }
 
     public async Task<string?> GetPublicKeyAsync(string alias)

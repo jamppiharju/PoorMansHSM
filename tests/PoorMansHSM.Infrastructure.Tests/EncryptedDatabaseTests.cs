@@ -125,6 +125,53 @@ public class EncryptedDatabaseTests : IDisposable
         Assert.Single(Directory.GetFiles(_directory, "hsm.db.unreadable-*"));
     }
 
+    [Fact]
+    public async Task Initialize_ShouldCompleteAnInterruptedRestore()
+    {
+        // The database was replaced, but the app stopped before the keys were saved to it
+        await _keyStore.GenerateKeyPairAsync("mykey");
+        using (var context = OpenDatabase())
+            await context.Database.MigrateAsync();
+
+        using (var context = OpenDatabase())
+        {
+            await CreateInitializer().InitializeAsync(context);
+            Assert.Equal("mykey", (await context.KeyPairs.SingleAsync()).Alias);
+        }
+    }
+
+    [Fact]
+    public async Task Decrypt_ShouldFailAndBeAudited_WhenUserCancelsUnlock()
+    {
+        using var context = OpenDatabase();
+        await CreateInitializer().InitializeAsync(context);
+        var service = CreateCryptoService(context);
+        await service.GenerateKeyPairAsync("mykey");
+        var encrypted = await service.EncryptAsync("mykey", "secret");
+        _keyStore.UserCancelsUnlock = true;
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => service.DecryptAsync("mykey", encrypted));
+
+        var logs = await CreateAuditLogger(context).GetAuditLogsAsync("mykey");
+        Assert.Single(logs, l => l.Operation == "Decryption" && !l.Success);
+        Assert.Null((await context.KeyPairs.SingleAsync()).LastUsedAt);
+    }
+
+    [Fact]
+    public async Task DeleteKeyPair_ShouldRemoveKeyForGood()
+    {
+        using var context = OpenDatabase();
+        await CreateInitializer().InitializeAsync(context);
+        var service = CreateCryptoService(context);
+        await service.GenerateKeyPairAsync("mykey");
+
+        await service.DeleteKeyPairAsync("mykey");
+        await CreateInitializer().InitializeAsync(context);
+
+        Assert.Empty(await service.GetAllKeyPairsAsync());
+        Assert.False(await _keyStore.KeyExistsAsync("mykey"));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

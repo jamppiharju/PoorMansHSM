@@ -17,16 +17,17 @@
             Padding="20"
             Spacing="10">
             
-            <Frame BackgroundColor="#80000000" 
-                   Padding="20" 
-                   CornerRadius="10">
-                <Label 
-                    Text="Position the QR code within the frame"
+            <Border BackgroundColor="#80000000"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 8"
+                    Padding="20">
+                <Label
+                    Text="Point the camera at the QR code"
                     TextColor="White"
                     HorizontalTextAlignment="Center"
                     FontSize="16" />
-            </Frame>
-            
+            </Border>
+
             <Button 
                 x:Name="CancelBtn"
                 Text="Cancel"

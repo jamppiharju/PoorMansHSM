@@ -58,6 +58,8 @@ public static class MauiProgram
 		// Register pages
 		builder.Services.AddTransient<MainPage>();
 		builder.Services.AddTransient<ScanCipherPage>();
+		builder.Services.AddTransient<KeyPage>();
+		builder.Services.AddTransient<MessagePage>();
 
 		var app = builder.Build();
 

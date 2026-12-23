@@ -28,12 +28,13 @@ public class HsmDatabaseInitializer
     }
 
     /// <summary>
-    /// Number of keys restored from the key store if the database had to be replaced, otherwise null
+    /// Number of keys found in the key store if the database had to be replaced, otherwise null
     /// </summary>
     public int? RestoredKeyCount { get; private set; }
 
     public async Task InitializeAsync(HsmDbContext context)
     {
+        var replaced = false;
         try
         {
             await MigrateAsync(context);
@@ -46,8 +47,13 @@ public class HsmDatabaseInitializer
 
             SetAsideDatabaseFile(context);
             await MigrateAsync(context);
-            RestoredKeyCount = await RestoreKeysAsync(context);
+            replaced = true;
         }
+
+        // Runs at every start, so that an interrupted restore is completed the next time
+        var restored = await RestoreMissingKeysAsync(context);
+        if (replaced)
+            RestoredKeyCount = restored;
     }
 
     private static async Task MigrateAsync(HsmDbContext context)
@@ -103,11 +109,15 @@ public class HsmDatabaseInitializer
         }
     }
 
-    private async Task<int> RestoreKeysAsync(HsmDbContext context)
+    private async Task<int> RestoreMissingKeysAsync(HsmDbContext context)
     {
+        var knownAliases = (await context.KeyPairs.Select(k => k.Alias).ToListAsync()).ToHashSet();
         var restored = 0;
         foreach (var alias in await _secureKeyStore.GetAllKeyAliasesAsync())
         {
+            if (knownAliases.Contains(alias))
+                continue;
+
             // Entries without a public key are not ours, such as the key that protects SecureStorage
             var publicKey = await _secureKeyStore.GetPublicKeyAsync(alias);
             if (publicKey == null)

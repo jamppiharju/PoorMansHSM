@@ -39,7 +39,9 @@ The solution follows a clean architecture pattern with the following projects:
   - Database migration management
 
 - **PoorMansHSM.Maui** (.NET 10 Android) - .NET MAUI Android HSM application
-  - `MainPage` - Key management, QR code display, and decryption UI
+  - `MainPage` - Scan or paste a message, and list of keys
+  - `KeyPage` - Public key QR code, sharing and deletion
+  - `MessagePage` - Decrypted message, protected from screenshots
   - `ScanCipherPage` - QR code scanning for cipher input
   - `AndroidSecureKeyStore` - Android Keystore integration
   - ZXing.Net.MAUI for barcode scanning
@@ -131,23 +133,25 @@ dotnet run
 
 This guide walks you through the complete process of generating keys on the Android HSM, encrypting messages on Windows, and decrypting them back on Android.
 
-### Step 1: Generate a Key Pair on Android HSM
+### Step 1: Create a Key on Android HSM
 
-1. **Launch the PoorMansHSM app** on your Android device/emulator
-2. **Enter a key alias** (e.g., "MySecureKey") in the text field
-3. **Tap "Generate Key Pair"**
+1. Turn on a **screen lock** (PIN, pattern or password) on the phone if it doesn't have one. The app requires it to create keys.
+2. **Launch the PoorMansHSM app** on your Android device/emulator
+3. Tap **"New key"** and give the key a name
    - The app generates a 2048-bit RSA key pair
-   - The private key is stored securely in Android Keystore (hardware-backed)
+   - The private key is stored in Android Keystore and can only be used after you unlock with fingerprint, face or screen lock
    - The public key is stored in the encrypted SQLite database
-4. **Tap "List All Keys"** to see your generated keys
+
+If you turn off the screen lock, Android makes the key unusable for good.
 
 ### Step 2: Export the Public Key via QR Code
 
-1. In the MAUI app, **tap "List All Keys"**
-2. **Select your key** from the picker dropdown
-3. A **QR code will be displayed** containing:
+1. The key's page opens when the key is created. You can also tap a key under **"Your keys"**.
+2. The **QR code** contains only the public key, so it is safe to share:
    - Format: `alias:publicKeyBase64`
-   - This QR code contains ONLY the public key (safe to share)
+3. Tap **"Share as text"** to send the public key without a QR code
+
+The page also shows whether the key is locked and stored in secure hardware, and lets you delete it.
 
 ### Step 3: Import the Public Key into Windows Test App
 
@@ -206,15 +210,9 @@ This guide walks you through the complete process of generating keys on the Andr
 
 ### Step 6: Decrypt on Android HSM
 
-**Option A: Scan QR Code**
-1. In the MAUI app, tap **"Scan QR Code"**
-2. Point the camera at the encrypted message QR code
-3. The cipher text is automatically loaded
-4. Tap **"Decrypt"** to reveal the original message
-
-**Option B: Manual Entry**
-1. Paste the encrypted text in the format: `alias:encryptedDataBase64`
-2. Tap **"Decrypt"**
+1. Tap **"Scan QR code"** and point the camera at the encrypted message, or copy the message text (`alias:encryptedDataBase64`) and tap **"Paste message"**
+2. Unlock with fingerprint, face or screen lock
+3. Read the message. It is hidden when you leave the app, is never saved, and can't be captured in a screenshot.
 
 ### Complete Flow Diagram
 

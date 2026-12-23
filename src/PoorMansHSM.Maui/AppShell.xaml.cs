@@ -7,5 +7,7 @@ public partial class AppShell : Shell
         InitializeComponent();
         
         Routing.RegisterRoute(nameof(ScanCipherPage), typeof(ScanCipherPage));
+        Routing.RegisterRoute(nameof(KeyPage), typeof(KeyPage));
+        Routing.RegisterRoute(nameof(MessagePage), typeof(MessagePage));
     }
 }

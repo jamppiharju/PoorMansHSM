@@ -9,6 +9,7 @@ public partial class ScanCipherPage : ContentPage
 	public ScanCipherPage()
 	{
 		InitializeComponent();
+		CameraView.Options = new BarcodeReaderOptions { Formats = BarcodeFormat.QrCode };
 	}
 
 	protected override void OnAppearing()
@@ -36,15 +37,12 @@ public partial class ScanCipherPage : ContentPage
 			_isProcessing = true;
 			CameraView.IsDetecting = false;
 
-			// Store the scanned cipher using Preferences
-			Preferences.Set("ScannedCipher", barcode.Value);
-
 			// Must dispatch UI operations to main thread
 			MainThread.BeginInvokeOnMainThread(async () =>
-			{
-				await DisplayAlertAsync("QR Code Scanned", "Cipher text loaded. Returning to main page.", "OK");
-				await Shell.Current.GoToAsync("..");
-			});
+				await Shell.Current.GoToAsync("..", new ShellNavigationQueryParameters
+				{
+					[MainPage.ScannedTextParameter] = barcode.Value
+				}));
 		}
 	}
 

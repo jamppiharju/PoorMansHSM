@@ -16,6 +16,11 @@ internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
     /// </summary>
     public List<string> OtherAliases { get; } = new();
 
+    /// <summary>
+    /// Makes the next decryptions behave as if the user dismissed the unlock prompt
+    /// </summary>
+    public bool UserCancelsUnlock { get; set; }
+
     public Task<string> GenerateKeyPairAsync(string alias)
     {
         _keys[alias] = RSA.Create(2048);
@@ -24,12 +29,18 @@ internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
 
     public Task<string> DecryptAsync(string alias, string encryptedData)
     {
+        if (UserCancelsUnlock)
+            throw new OperationCanceledException();
+
         var decrypted = _keys[alias].Decrypt(Convert.FromBase64String(encryptedData), RSAEncryptionPadding.OaepSHA1);
         return Task.FromResult(Encoding.UTF8.GetString(decrypted));
     }
 
     public Task<string?> GetPublicKeyAsync(string alias) =>
         Task.FromResult(_keys.ContainsKey(alias) ? ExportPublicKey(alias) : null);
+
+    public Task<KeyProtection> GetProtectionAsync(string alias) =>
+        Task.FromResult(new KeyProtection(RequiresUnlock: true, IsHardwareBacked: false));
 
     public Task<bool> KeyExistsAsync(string alias) => Task.FromResult(_keys.ContainsKey(alias));
 
