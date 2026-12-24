@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Added** PoorMansHSM Relay, a separate Blazor Hybrid app for an online phone or Windows computer that sends and receives encrypted messages through Telegram
 - **Added** unlock with fingerprint, face or screen lock before every decryption. New keys enforce it in the Android Keystore; keys from earlier versions need to be replaced to get the same protection
 - **Added** a page for each key with QR code, sharing, protection status and deletion
 - **Added** a message page that blocks screenshots and clears the message when you leave the app

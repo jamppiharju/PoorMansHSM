@@ -1,0 +1,8 @@
+@namespace PoorMansHSM.Relay
+
+<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.Home)">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>

@@ -1,0 +1,232 @@
+@page "/chat/{PersonId:long}"
+@namespace PoorMansHSM.Relay.Pages
+@implements IDisposable
+@inject ITelegramService Telegram
+@inject IDevice Device
+@inject NavigationManager Navigation
+
+<header>
+    <button type="button" class="link" @onclick="GoBack">‹ Chats</button>
+    <h1 tabindex="-1">@_person?.Name</h1>
+</header>
+
+<main>
+    <ErrorBox Message="@_error" OnRetry="LoadAsync" />
+
+    @if (_messages is not null)
+    {
+        if (_messages.Count == 0)
+        {
+            <p class="note">No encrypted messages among the latest in this chat.</p>
+        }
+
+        <ul class="messages">
+            @foreach (var message in _messages.OrderByDescending(message => message.Id))
+            {
+                <li @key="message.Id" class="@(message.IsOutgoing ? "sent" : "received")">
+                    <span class="name">Encrypted message</span>
+                    <span class="detail">For the key @message.Content.KeyName</span>
+                    <span class="detail">@(message.IsOutgoing ? "Sent" : "Received") @message.SentAt.ToLocalTime().ToString("g")</span>
+                    <button type="button" class="secondary" @onclick="() => _shown = message.Content">Show QR code</button>
+                </li>
+            }
+        </ul>
+        <p class="note">Ordinary Telegram messages are not shown here.</p>
+    }
+    else if (_isLoading)
+    {
+        <p class="note" role="status">Loading messages…</p>
+    }
+</main>
+
+@if (_person is not null)
+{
+    <footer>
+        @if (_notice is not null)
+        {
+            <p class="box @(_noticeIsError ? "error" : "success")" role="status">@_notice</p>
+        }
+
+        @if (_draft is not null)
+        {
+            <div class="box">
+                <p>Encrypted message for the key <strong>@_draft.KeyName</strong>. Send it to <strong>@_person.Name</strong>?</p>
+                <div class="buttons">
+                    <button type="button" class="primary" disabled="@_isSending" @onclick="SendAsync">@(_isSending ? "Sending…" : "Send")</button>
+                    <button type="button" class="secondary" disabled="@_isSending" @onclick="() => _draft = null">Cancel</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="buttons">
+                <button type="button" class="primary" @onclick="ScanAsync">Scan QR code to send</button>
+                <button type="button" class="secondary" @onclick="PasteAsync">Paste</button>
+            </div>
+        }
+    </footer>
+}
+
+@if (_shown is not null)
+{
+    <QrCodeView Message="_shown" OnClose="() => _shown = null" />
+}
+
+@code {
+    private TelegramPerson? _person;
+    private List<TelegramMessage>? _messages;
+    private EncryptedMessage? _shown;
+    private EncryptedMessage? _draft;
+    private bool _isLoading;
+    private bool _isSending;
+    private string? _error;
+    private string? _notice;
+    private bool _noticeIsError;
+
+    [Parameter]
+    public long PersonId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Telegram.MessageReceived += OnMessageReceived;
+        Telegram.ConnectionLost += OnConnectionLost;
+        Device.Resumed += OnResumed;
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        Telegram.MessageReceived -= OnMessageReceived;
+        Telegram.ConnectionLost -= OnConnectionLost;
+        Device.Resumed -= OnResumed;
+    }
+
+    private void GoBack() => Navigation.NavigateTo("");
+
+    private async Task LoadAsync()
+    {
+        if (_isLoading)
+            return;
+
+        _isLoading = true;
+        _error = null;
+        try
+        {
+            _person ??= (await Telegram.GetPeopleAsync()).FirstOrDefault(person => person.Id == PersonId);
+            if (_person is null)
+            {
+                GoBack();
+                return;
+            }
+
+            var loaded = await Telegram.GetMessagesAsync(_person);
+
+            // Keep messages that arrived while loading. Message numbers always increase.
+            var newestId = loaded.Select(message => message.Id).DefaultIfEmpty().Max();
+            _messages = [.. loaded, .. (_messages ?? []).Where(message => message.Id > newestId)];
+        }
+        catch (RelayException ex)
+        {
+            _error = ex.Message;
+            if (!Telegram.IsSignedIn)
+                GoBack();
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ScanAsync()
+    {
+        SetNotice(null);
+        try
+        {
+            if (await Device.ScanQrCodeAsync() is { } text)
+                SetDraft(text);
+        }
+        catch (RelayException ex)
+        {
+            SetNotice(ex.Message, isError: true);
+        }
+    }
+
+    private async Task PasteAsync()
+    {
+        SetNotice(null);
+        SetDraft(await Device.GetClipboardTextAsync());
+    }
+
+    private void SetDraft(string? text)
+    {
+        switch (EncryptedMessage.Read(text, out var message))
+        {
+            case TextKind.Encrypted:
+                _draft = message;
+                break;
+            case TextKind.PublicKey:
+                SetNotice("This is a public key, not a message. Exchange keys face to face, so that nobody can swap them on the way.", isError: true);
+                break;
+            default:
+                SetNotice("This is not an encrypted message, so it was not accepted. Create one on the offline phone first.", isError: true);
+                break;
+        }
+    }
+
+    private async Task SendAsync()
+    {
+        if (_isSending || _draft is null || _person is null)
+            return;
+
+        _isSending = true;
+        SetNotice(null);
+        try
+        {
+            Add(await Telegram.SendAsync(_person, _draft));
+            _draft = null;
+            SetNotice("Sent.");
+        }
+        catch (RelayException ex)
+        {
+            SetNotice(ex.Message, isError: true);
+        }
+        finally
+        {
+            _isSending = false;
+        }
+    }
+
+    private void SetNotice(string? text, bool isError = false)
+    {
+        _notice = text;
+        _noticeIsError = isError;
+    }
+
+    private void Add(TelegramMessage message)
+    {
+        _messages ??= [];
+        if (_messages.All(existing => existing.Id != message.Id))
+            _messages.Add(message);
+    }
+
+    private void OnMessageReceived(TelegramMessage message) => _ = InvokeAsync(() =>
+    {
+        if (message.PersonId == PersonId)
+        {
+            Add(message);
+            StateHasChanged();
+        }
+    });
+
+    private void OnResumed() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void OnConnectionLost() => _ = InvokeAsync(() =>
+    {
+        _error = "The connection to Telegram was lost.";
+        StateHasChanged();
+    });
+}

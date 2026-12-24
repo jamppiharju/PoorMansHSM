@@ -39,7 +39,7 @@ The name comes from *hardware security module* (HSM), an expensive device that c
 ### What it does not do
 
 - **It does not prove who wrote a message.** Anyone who has seen your public key can write to you.
-- **It does not send anything by itself.** You show a QR code, and the other person scans it.
+- **It does not send anything by itself.** You show a QR code, and the other person scans it. If you are far apart, a separate app can [send it through Telegram](#sending-through-telegram).
 - **It is not for long texts.** One message holds about 200 characters.
 - **It has not been reviewed by independent security experts.** Don't rely on it where a mistake could put someone in danger.
 
@@ -120,6 +120,44 @@ Exchange public keys when you meet. After that, an encrypted message can travel 
 2. Ben opens the photo on a computer or another phone, and scans it with his offline phone.
 
 Others may still see *that* you sent something and to whom, but not what it says. The name of Ben's key is readable in the QR code.
+
+---
+
+## Sending through Telegram
+
+**PoorMansHSM Relay** is a separate app for your *ordinary*, online phone or your Windows computer. It carries encrypted messages between the offline phones, from your own Telegram account. It can't read them, and it never has any keys.
+
+```mermaid
+sequenceDiagram
+    participant A as Anna's offline phone
+    participant R as Anna's Relay app
+    participant S as Ben's Relay app
+    participant B as Ben's offline phone
+    A->>R: 1. Scan the encrypted message
+    R->>S: 2. Telegram
+    S->>B: 3. Scan the encrypted message
+```
+
+> [!IMPORTANT]
+> Don't install Relay on the offline phone. It needs the internet, and the offline phone must not have it.
+
+**The first time**
+
+1. Meet and [exchange public keys](#2-anna-adds-ben-as-a-contact). Relay refuses to send public keys, because someone could swap them on the way.
+2. Sign in at [my.telegram.org](https://my.telegram.org/apps), choose **API development tools** and create an app. You get an **API ID** and an **API hash**, which Telegram requires from every app that isn't its own. Never share the API hash.
+3. Open Relay, enter your phone number, the API ID and the API hash, and then the code that Telegram sends you.
+
+**To send**, choose a person, tap **Scan QR code to send**, scan the encrypted message on the offline phone and tap **Send**. Relay only accepts encrypted messages, so you can't send readable text by mistake.
+
+**To read**, choose the person, tap **Show QR code** and scan it with the offline phone. If the other person doesn't have Relay, the message is ordinary text in their Telegram chat.
+
+To try it on your own, use the chat **Saved Messages**.
+
+**Good to know**
+
+- Telegram sees who you write to and when, and the name of the key, but not what the message says.
+- Relay gets access to your Telegram account, like any other device where you sign in. Tap **Sign out** to end it, or end it from the list of devices in Telegram.
+- Telegram keeps an extra eye on accounts that use unofficial apps. Ordinary private messages are fine, but mass messages can get the account blocked.
 
 ---
 
@@ -222,7 +260,12 @@ dotnet test tests/PoorMansHSM.Maui.Tests
 
 # Windows program (on Windows)
 dotnet run --project TestApplicationForHSM
+
+# Relay (on Windows)
+dotnet run --project src/PoorMansHSM.Relay -f net10.0-windows10.0.19041.0
 ```
+
+Relay for Windows also needs the `maui-windows` workload.
 
 To run the Android app from Visual Studio, open `PoorMansHSM.sln`, set `PoorMansHSM.Maui` as the startup project, choose a device and press F5.
 
@@ -233,6 +276,8 @@ dotnet publish src/PoorMansHSM.Maui -c Release -f net10.0-android -p:AndroidPack
 ```
 
 The file is `src/PoorMansHSM.Maui/bin/Release/net10.0-android/publish/com.poormanshsm.maui-Signed.apk`. Install it over USB with `adb install -r <file>`.
+
+For Relay, replace `PoorMansHSM.Maui` with `PoorMansHSM.Relay`. The file is called `com.poormanshsm.relay-Signed.apk`.
 
 Build on Windows. On Linux the build stops with `Failed to resolve assembly: 'ZXing.Net.Maui.Controls'`, because the library's file name is spelled `ZXing.Net.MAUI.Controls` and Linux tells the two apart. Changing the spelling in `ScanCipherPage.xaml` gets past it.
 
@@ -250,8 +295,10 @@ The test version has a switch, in the settings and on the locked page, that turn
 | `src/PoorMansHSM.Infrastructure` | .NET 10 | Encrypted database, contacts, kept messages, audit log and the paranoia levels |
 | `src/PoorMansHSM.Migrations` | .NET 10 | Entity Framework Core migrations |
 | `src/PoorMansHSM.Maui` | .NET 10 for Android | The phone app, with the Android Keystore, unlocking and the network check |
+| `src/PoorMansHSM.Relay` | .NET 10 for Android and Windows | The Relay app (.NET MAUI Blazor Hybrid): camera, clipboard and secure storage |
+| `src/PoorMansHSM.Relay.Core` | .NET 10 | Relay's Blazor screens and the Telegram client |
 | `TestApplicationForHSM` | .NET 9 for Windows | The Windows program |
-| `tests/*` | .NET 10 | Tests for the first two, and placeholder tests for the phone app |
+| `tests/*` | .NET 10 | Tests for the first two and Relay, and placeholder tests for the phone app |
 
 ### Technical details
 
@@ -261,6 +308,7 @@ The test version has a switch, in the settings and on the locked page, that turn
 - **Unlocking:** on Android 11 and later the Keystore requires an unlock for each decryption. On Android 6 to 10 an unlock is valid for 10 seconds.
 - **Database:** SQLite encrypted with SQLCipher. The password is kept in Android SecureStorage.
 - **Network:** release builds do not request the internet permission. It locks if Wi-Fi is on, a SIM is active or any network offers internet.
+- **Relay:** uses [WTelegramClient](https://github.com/wiz0u/WTelegramClient). The Telegram session file is encrypted with a random key in SecureStorage, which also holds the API ID and API hash. It accepts text in the `alias:base64` format where the data is 256, 384 or 512 bytes and not a public key.
 - **Backup:** Android backup is turned off, because the keys can't be moved anyway.
 
 ### More documentation

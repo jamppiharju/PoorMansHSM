@@ -1,0 +1,20 @@
+@namespace PoorMansHSM.Relay.Components
+
+@if (Message is not null)
+{
+    <div class="box error" role="alert">
+        <p>@Message</p>
+        @if (OnRetry.HasDelegate)
+        {
+            <button type="button" class="secondary" @onclick="OnRetry">Try again</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string? Message { get; set; }
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+}
