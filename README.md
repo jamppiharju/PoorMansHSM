@@ -13,7 +13,7 @@ The phones never need the internet, a SIM card or Wi-Fi. They exchange everythin
 > 1. Uninstalling the app or clearing its data.
 > 2. Turning off the phone's screen lock (PIN, pattern or password).
 > 3. Resetting the phone.
-> 4. Choosing paranoia level 3 and then letting the phone connect, even for a moment.
+> 4. Choosing [paranoia level 3](#paranoia-level) if the app then sees that the phone is online, even for a moment.
 
 ---
 
@@ -167,7 +167,7 @@ Kept messages stay encrypted, and you unlock every time you open one. Tap **Dele
 | **The message could not be decrypted** | The message is damaged, or was made for an older key with the same name. Let the sender scan your key again and send a new message. |
 | **The key … stopped working when the screen lock was turned off** | The key can't be repaired. Create a new one and let your contacts scan it. |
 | The key's page says the key **was created before keys had a lock** | Create a new key, let your contacts scan it, and delete the old one when you no longer need its messages. |
-| Android refuses to install an update | **Don't uninstall the app. That deletes your keys.** The new file was made on another computer than the one you have. Ask for a file from the same source. |
+| Android refuses to install an update | **Don't uninstall the app. That deletes your keys.** The new file is probably signed with a different key than the app you have, for example because it was built on another computer. Ask whoever gave you the app for an update signed with the same key. |
 
 ### Questions
 
