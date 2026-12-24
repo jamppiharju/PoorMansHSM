@@ -21,6 +21,8 @@ public static class ScreenPrivacy
 			window?.ClearFlags(WindowManagerFlags.Secure);
 	}
 
+	private static bool _hasCopied;
+
 	/// <summary>
 	/// Copies text without Android showing it in the clipboard preview
 	/// </summary>
@@ -36,5 +38,22 @@ public static class ScreenPrivacy
 
 		var clipboard = (ClipboardManager)Platform.AppContext.GetSystemService(Context.ClipboardService)!;
 		clipboard.PrimaryClip = clip;
+		_hasCopied = true;
+	}
+
+	/// <summary>
+	/// Empties the clipboard if a message was copied to it since the app started
+	/// </summary>
+	public static void ClearCopiedText()
+	{
+		if (!_hasCopied)
+			return;
+
+		var clipboard = (ClipboardManager)Platform.AppContext.GetSystemService(Context.ClipboardService)!;
+		if (OperatingSystem.IsAndroidVersionAtLeast(28))
+			clipboard.ClearPrimaryClip();
+		else
+			clipboard.PrimaryClip = ClipData.NewPlainText(string.Empty, string.Empty);
+		_hasCopied = false;
 	}
 }

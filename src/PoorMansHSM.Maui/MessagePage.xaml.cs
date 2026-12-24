@@ -1,3 +1,5 @@
+using PoorMansHSM.Domain.Entities;
+using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Maui.Platforms.Android;
 
 namespace PoorMansHSM.Maui;
@@ -9,12 +11,16 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 {
 	public const string AliasParameter = "Alias";
 	public const string MessageParameter = "Message";
+	public const string SavedParameter = "Saved";
 
+	private readonly IMessageStore _messageStore;
+	private SavedMessage? _saved;
 	private Window? _window;
 
-	public MessagePage()
+	public MessagePage(IMessageStore messageStore)
 	{
 		InitializeComponent();
+		_messageStore = messageStore;
 	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -23,6 +29,13 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 			AliasLabel.Text = $"Encrypted for {alias}";
 		if (query.TryGetValue(MessageParameter, out var message))
 			MessageLabel.Text = message as string;
+
+		if (query.TryGetValue(SavedParameter, out var value) && value is SavedMessage saved)
+		{
+			_saved = saved;
+			DeleteButton.IsVisible = true;
+			RetentionLabel.Text = $"The message is hidden when you leave the app. It is kept until {_messageStore.GetDeletionTime(saved).ToLocalTime():g}.";
+		}
 	}
 
 	protected override void OnAppearing()
@@ -55,6 +68,19 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 	}
 
 	private async void OnHideClicked(object sender, EventArgs e) => await Shell.Current.GoToAsync("..");
+
+	private async void OnDeleteClicked(object sender, EventArgs e)
+	{
+		try
+		{
+			await _messageStore.DeleteAsync(_saved!);
+			await Shell.Current.GoToAsync("..");
+		}
+		catch (Exception ex)
+		{
+			await DisplayAlertAsync("Could not delete the message", ex.Message, "OK");
+		}
+	}
 
 	private void OnCopyClicked(object sender, EventArgs e)
 	{

@@ -49,6 +49,13 @@ public class SecureCryptoService : ICryptoService
             // Generate key in Android Keystore (hardware-backed)
             var publicKey = await _secureKeyStore.GenerateKeyPairAsync(alias);
 
+            // Creating a key takes a while. A key made after a connection must not survive the deletion.
+            if (_networkGuard.Risk != ConnectionRisk.None)
+            {
+                await _secureKeyStore.DeleteKeyAsync(alias);
+                throw new DeviceOnlineException();
+            }
+
             // Store metadata only (not the private key) in database
             var keyPair = new KeyPair
             {
@@ -186,6 +193,9 @@ public class SecureCryptoService : ICryptoService
 
             // Delete from Android Keystore
             await _secureKeyStore.DeleteKeyAsync(alias);
+
+            // Can't be read without the key
+            await _context.SavedMessages.Where(m => m.KeyAlias == alias).ExecuteDeleteAsync();
 
             // Delete from database
             var keyPair = await _context.KeyPairs.FirstOrDefaultAsync(kp => kp.Alias == alias);

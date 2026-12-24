@@ -11,5 +11,6 @@ public partial class AppShell : Shell
         Routing.RegisterRoute(nameof(MessagePage), typeof(MessagePage));
         Routing.RegisterRoute(nameof(WriteMessagePage), typeof(WriteMessagePage));
         Routing.RegisterRoute(nameof(SealedMessagePage), typeof(SealedMessagePage));
+        Routing.RegisterRoute(nameof(SettingsPage), typeof(SettingsPage));
     }
 }

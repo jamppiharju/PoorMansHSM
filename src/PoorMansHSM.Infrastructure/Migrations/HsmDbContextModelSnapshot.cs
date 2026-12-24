@@ -81,6 +81,29 @@ namespace PoorMansHSM.Infrastructure.Migrations
                     b.ToTable("KeyPairs");
                 });
 
+            modelBuilder.Entity("PoorMansHSM.Domain.Entities.SavedMessage", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EncryptedData")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KeyAlias")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReadAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SavedMessages");
+                });
+
             modelBuilder.Entity("PoorMansHSM.Domain.Entities.SecurityAuditLog", b =>
                 {
                     b.Property<int>("Id")

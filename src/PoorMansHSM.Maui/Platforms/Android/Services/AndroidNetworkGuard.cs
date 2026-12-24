@@ -1,21 +1,35 @@
 using Android.Content;
 using Android.Net;
+using Android.Net.Wifi;
+using Android.Telephony;
+using AndroidX.Core.Content;
 using PoorMansHSM.Domain.Interfaces;
 
 namespace PoorMansHSM.Maui.Platforms.Android.Services;
 
 /// <summary>
-/// Follows every network that offers internet, such as Wi-Fi, mobile data and shared connections,
-/// also when Android has not confirmed that the internet can be reached
+/// Follows networks that offer internet (also when Android has not confirmed that the internet can be reached),
+/// the Wi-Fi switch and SIM cards
 /// </summary>
 public sealed class AndroidNetworkGuard : ConnectivityManager.NetworkCallback, INetworkGuard
 {
+    // TelephonyIntents.ACTION_SIM_STATE_CHANGED. The public replacement needs a permission that only system apps get.
+    private const string SimStateChanged = "android.intent.action.SIM_STATE_CHANGED";
+
     private readonly object _lock = new();
     private readonly HashSet<long> _networkHandles = new();
+    private readonly WifiManager? _wifi;
+    private readonly TelephonyManager? _telephony;
+    private readonly Receiver _receiver;
+    private ConnectionRisk _lastRisk;
 
     public AndroidNetworkGuard()
     {
-        var connectivity = (ConnectivityManager)Platform.AppContext.GetSystemService(Context.ConnectivityService)!;
+        var context = Platform.AppContext;
+        _wifi = context.GetSystemService(Context.WifiService) as WifiManager;
+        _telephony = context.GetSystemService(Context.TelephonyService) as TelephonyManager;
+
+        var connectivity = (ConnectivityManager)context.GetSystemService(Context.ConnectivityService)!;
         var request = new NetworkRequest.Builder().AddCapability(NetCapability.Internet)!.Build()!;
 
         lock (_lock)
@@ -30,35 +44,91 @@ public sealed class AndroidNetworkGuard : ConnectivityManager.NetworkCallback, I
                 if (connectivity.GetNetworkCapabilities(network)?.HasCapability(NetCapability.Internet) == true)
                     _networkHandles.Add(network.NetworkHandle);
             }
+
+            _lastRisk = Risk;
         }
+
+        // Exported, because SIM changes are sent by the phone app. The content is ignored, so a forged one does no harm.
+        _receiver = new Receiver(CheckForChange);
+        var filter = new IntentFilter(WifiManager.WifiStateChangedAction);
+        filter.AddAction(SimStateChanged);
+        ContextCompat.RegisterReceiver(context, _receiver, filter, ContextCompat.ReceiverExported);
     }
 
     public event EventHandler? Changed;
 
-    public bool IsOnline
+    public ConnectionRisk Risk
     {
         get
         {
+            var risk = ConnectionRisk.None;
             lock (_lock)
-                return _networkHandles.Count > 0;
+            {
+                if (_networkHandles.Count > 0)
+                    risk |= ConnectionRisk.Network;
+            }
+
+            if (_wifi?.WifiState is WifiState.Enabled or WifiState.Enabling)
+                risk |= ConnectionRisk.Wifi;
+            if (HasSim())
+                risk |= ConnectionRisk.Sim;
+            return risk;
         }
     }
 
-    public override void OnAvailable(Network network) => Update(handles => handles.Add(network.NetworkHandle));
-
-    public override void OnLost(Network network) => Update(handles => handles.Remove(network.NetworkHandle));
-
-    private void Update(Action<HashSet<long>> change)
+    public override void OnAvailable(Network network)
     {
-        bool changed;
+        lock (_lock)
+            _networkHandles.Add(network.NetworkHandle);
+        CheckForChange();
+    }
+
+    public override void OnLost(Network network)
+    {
+        lock (_lock)
+            _networkHandles.Remove(network.NetworkHandle);
+        CheckForChange();
+    }
+
+    /// <summary>
+    /// Only states that prove that there is a SIM. Others, such as NotReady, also occur without one.
+    /// </summary>
+    private bool HasSim()
+    {
+        if (_telephony == null)
+            return false;
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            return IsPresent(_telephony.SimState);
+
+#pragma warning disable CA1422 // The replacement needs Android 11
+        var slots = _telephony.PhoneCount;
+#pragma warning restore CA1422
+        for (var slot = 0; slot < slots; slot++)
+        {
+            if (IsPresent(_telephony.GetSimState(slot)))
+                return true;
+        }
+        return false;
+
+        static bool IsPresent(SimState state) =>
+            state is SimState.Ready or SimState.PinRequired or SimState.PukRequired or SimState.NetworkLocked;
+    }
+
+    private void CheckForChange()
+    {
         lock (_lock)
         {
-            var wasOnline = _networkHandles.Count > 0;
-            change(_networkHandles);
-            changed = wasOnline != _networkHandles.Count > 0;
+            var risk = Risk;
+            if (risk == _lastRisk)
+                return;
+            _lastRisk = risk;
         }
 
-        if (changed)
-            Changed?.Invoke(this, EventArgs.Empty);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class Receiver(Action onReceive) : BroadcastReceiver
+    {
+        public override void OnReceive(Context? context, Intent? intent) => onReceive();
     }
 }

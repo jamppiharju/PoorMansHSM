@@ -36,11 +36,9 @@ public static class MauiProgram
 		// Get or create database encryption password (stored in Android Keystore)
 		var dbPassword = GetOrCreateDatabasePassword();
 		
-		builder.Services.AddDbContext<HsmDbContext>(options =>
-		{
-			var connectionString = $"Data Source={dbPath};Password={dbPassword}";
-			options.UseSqlite(connectionString);
-		});
+		builder.Services.AddDbContext<HsmDbContext>(
+			options => options.UseSqlite($"Data Source={dbPath};Password={dbPassword}"),
+			optionsLifetime: ServiceLifetime.Singleton);
 
 		// Register platform-specific secure key store
 #if ANDROID
@@ -52,11 +50,16 @@ public static class MauiProgram
 
 		builder.Services.AddSingleton<INetworkGuard, PoorMansHSM.Maui.Platforms.Android.Services.AndroidNetworkGuard>();
 
+		builder.Services.AddSingleton<IAppSettings, PreferenceSettings>();
+		builder.Services.AddSingleton(TimeProvider.System);
+		builder.Services.AddSingleton<ConnectionResponder>();
+
 		// Register services
 		builder.Services.AddSingleton<HsmDatabaseInitializer>();
 		builder.Services.AddScoped<ISecurityAuditLogger, SecurityAuditLogger>();
 		builder.Services.AddScoped<ICryptoService, SecureCryptoService>();
 		builder.Services.AddScoped<IContactService, ContactService>();
+		builder.Services.AddScoped<IMessageStore, MessageStore>();
 		
 		// Register pages
 		builder.Services.AddTransient<MainPage>();
@@ -65,6 +68,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<MessagePage>();
 		builder.Services.AddTransient<WriteMessagePage>();
 		builder.Services.AddTransient<SealedMessagePage>();
+		builder.Services.AddTransient<SettingsPage>();
 
 		var app = builder.Build();
 

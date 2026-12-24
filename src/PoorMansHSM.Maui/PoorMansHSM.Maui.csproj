@@ -14,8 +14,8 @@
     <ApplicationId>com.poormanshsm.maui</ApplicationId>
     <ApplicationIdGuid>2029c4a1-c819-4b64-98fa-1595a36cc74e</ApplicationIdGuid>
     <!-- Versions -->
-    <ApplicationDisplayVersion>1.1</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <ItemGroup>

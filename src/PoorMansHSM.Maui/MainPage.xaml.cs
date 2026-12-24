@@ -18,6 +18,14 @@ public record KeyListItem(KeyPair Key)
 		DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString("d");
 }
 
+public record MessageListItem(SavedMessage Message, DateTime DeletedAt)
+{
+	public string Title => $"Message for {Message.KeyAlias}";
+
+	public string Details =>
+		$"Read {DateTime.SpecifyKind(Message.ReadAt, DateTimeKind.Utc).ToLocalTime():g}, deleted {DeletedAt.ToLocalTime():g}";
+}
+
 public partial class MainPage : ContentPage, IQueryAttributable
 {
 	public const string ScannedTextParameter = "ScannedText";
@@ -26,24 +34,32 @@ public partial class MainPage : ContentPage, IQueryAttributable
 
 	private readonly ICryptoService _cryptoService;
 	private readonly IContactService _contactService;
+	private readonly IMessageStore _messageStore;
 	private readonly HsmDatabaseInitializer _databaseInitializer;
 
 	// The services share one database context, which can only do one thing at a time
 	private readonly SemaphoreSlim _databaseLock = new(1, 1);
+	private readonly IDispatcherTimer _expiryTimer;
 	private bool _isBusy;
 	private bool _recoveryNoticeShown;
 
-	public MainPage(ICryptoService cryptoService, IContactService contactService, HsmDatabaseInitializer databaseInitializer)
+	public MainPage(ICryptoService cryptoService, IContactService contactService, IMessageStore messageStore, HsmDatabaseInitializer databaseInitializer)
 	{
 		InitializeComponent();
 		_cryptoService = cryptoService;
 		_contactService = contactService;
+		_messageStore = messageStore;
 		_databaseInitializer = databaseInitializer;
+
+		_expiryTimer = Dispatcher.CreateTimer();
+		_expiryTimer.Interval = TimeSpan.FromSeconds(20);
+		_expiryTimer.Tick += async (_, _) => await TryRefreshMessagesAsync();
 	}
 
 	protected override async void OnAppearing()
 	{
 		base.OnAppearing();
+		_expiryTimer.Start();
 
 		try
 		{
@@ -54,6 +70,9 @@ public partial class MainPage : ContentPage, IQueryAttributable
 			await DisplayAlertAsync("Could not show your keys and contacts", ex.Message, "OK");
 		}
 
+		if (((App)Application.Current!).TakeDeletionNotice() is string notice)
+			await DisplayAlertAsync("The phone was not offline", notice, "OK");
+
 		if (_databaseInitializer.RestoredKeyCount is int restoredKeys && !_recoveryNoticeShown)
 		{
 			_recoveryNoticeShown = true;
@@ -62,6 +81,12 @@ public partial class MainPage : ContentPage, IQueryAttributable
 				$"The database could not be opened and was replaced. Keys found on this device: {restoredKeys}. The audit log and key dates were lost.",
 				"OK");
 		}
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		_expiryTimer.Stop();
 	}
 
 	/// <summary>
@@ -83,6 +108,14 @@ public partial class MainPage : ContentPage, IQueryAttributable
 		}
 
 		await Shell.Current.GoToAsync(nameof(ScanCipherPage));
+	});
+
+	private async void OnSettingsClicked(object sender, EventArgs e) => await RunAsync(() => Shell.Current.GoToAsync(nameof(SettingsPage)));
+
+	private async void OnMessageTapped(object sender, TappedEventArgs e) => await RunAsync(async () =>
+	{
+		if (sender is BindableObject { BindingContext: MessageListItem item })
+			await ReadMessageAsync(item.Message.KeyAlias, item.Message.EncryptedData);
 	});
 
 	private async void OnPasteClicked(object sender, EventArgs e) => await RunAsync(async () =>
@@ -177,15 +210,41 @@ public partial class MainPage : ContentPage, IQueryAttributable
 			return;
 		}
 
-		await Shell.Current.GoToAsync(nameof(MessagePage), new ShellNavigationQueryParameters
+		var parameters = new ShellNavigationQueryParameters
 		{
 			[MessagePage.AliasParameter] = alias,
 			[MessagePage.MessageParameter] = message
-		});
+		};
+		if (await WithDatabaseAsync(() => _messageStore.SaveAsync(alias, encryptedData)) is SavedMessage saved)
+			parameters[MessagePage.SavedParameter] = saved;
+
+		await Shell.Current.GoToAsync(nameof(MessagePage), parameters);
+	}
+
+	private async Task RefreshMessagesAsync()
+	{
+		var messages = (await WithDatabaseAsync(_messageStore.GetAllAsync))
+			.Select(message => new MessageListItem(message, _messageStore.GetDeletionTime(message)))
+			.ToList();
+		BindableLayout.SetItemsSource(MessageList, messages);
+	}
+
+	private async Task TryRefreshMessagesAsync()
+	{
+		try
+		{
+			await RefreshMessagesAsync();
+		}
+		catch (Exception)
+		{
+			// Tried again at the next tick, and errors are shown when the page appears
+		}
 	}
 
 	private async Task RefreshAsync()
 	{
+		await RefreshMessagesAsync();
+
 		var keys = (await WithDatabaseAsync(_cryptoService.GetAllKeyPairsAsync))
 			.Select(key => new KeyListItem(key))
 			.ToList();
