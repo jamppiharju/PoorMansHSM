@@ -1,0 +1,146 @@
+@namespace PoorMansHSM.Relay.Components
+@inject ITelegramService Telegram
+
+<header>
+    <h1 tabindex="-1">Sign in to Telegram</h1>
+</header>
+
+<main>
+    <ErrorBox Message="@_error" />
+
+    <form @onsubmit="SubmitAsync">
+        @switch (_step)
+        {
+            case SignInStep.Phone:
+                <p>This app sends encrypted messages from your own Telegram account.</p>
+
+                <label for="phone">Phone number</label>
+                <input id="phone" type="tel" autocomplete="tel" placeholder="+46 70 123 45 67" @bind="_phoneNumber" disabled="@_isBusy" />
+
+                <details open="@(!_hasSavedAppDetails)">
+                    <summary>API ID and API hash</summary>
+                    <p>
+                        Telegram requires these from every app that isn't its own. Sign in at
+                        <a href="https://my.telegram.org/apps" target="_blank">my.telegram.org</a>,
+                        choose <strong>API development tools</strong> and create an app. Any name will do.
+                        Keep the API hash to yourself.
+                    </p>
+                    <label for="api-id">API ID</label>
+                    <input id="api-id" inputmode="numeric" autocomplete="off" @bind="_apiId" disabled="@_isBusy" />
+                    <label for="api-hash">API hash</label>
+                    <input id="api-hash" type="password" autocomplete="off" @bind="_apiHash" disabled="@_isBusy" />
+                </details>
+                break;
+
+            case SignInStep.Code:
+                <p>@Telegram.CodeDestination</p>
+                <label for="code">Code</label>
+                <input id="code" @key="_step" inputmode="numeric" autocomplete="one-time-code" @bind="_answer" disabled="@_isBusy" />
+                break;
+
+            case SignInStep.Password:
+                <p>Your account has two-step verification. Enter the password you chose for it in Telegram.</p>
+                <label for="password">Password</label>
+                <input id="password" @key="_step" type="password" autocomplete="current-password" @bind="_answer" disabled="@_isBusy" />
+                break;
+        }
+
+        <button type="submit" class="primary" disabled="@_isBusy">@(_isBusy ? "Please wait…" : _step == SignInStep.Phone ? "Send code" : "Sign in")</button>
+        @if (_step != SignInStep.Phone)
+        {
+            <button type="button" class="secondary" disabled="@_isBusy" @onclick="CancelAsync">Start again</button>
+        }
+    </form>
+
+    <p class="note">This is not an official Telegram app. It uses the Telegram API.</p>
+</main>
+
+@code {
+    private SignInStep _step = SignInStep.Phone;
+    private string? _phoneNumber;
+    private string? _apiId;
+    private string? _apiHash;
+    private string? _answer;
+    private bool _hasSavedAppDetails;
+    private bool _isBusy;
+    private string? _error;
+
+    [Parameter]
+    public EventCallback OnSignedIn { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await Telegram.GetAppDetailsAsync() is { } saved)
+        {
+            _apiId = saved.ApiId.ToString();
+            _apiHash = saved.ApiHash;
+            _hasSavedAppDetails = true;
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_isBusy)
+            return;
+
+        _error = null;
+        _isBusy = true;
+        try
+        {
+            if (_step == SignInStep.Phone)
+                await StartAsync();
+            else
+                await ContinueAsync();
+        }
+        catch (RelayException ex)
+        {
+            // A failed sign-in always starts from the beginning
+            _step = SignInStep.Phone;
+            _error = ex.Message;
+        }
+        finally
+        {
+            _answer = null;
+            _isBusy = false;
+        }
+
+        if (_step == SignInStep.Done)
+            await OnSignedIn.InvokeAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_phoneNumber))
+            _error = "Enter your phone number.";
+        else if (!int.TryParse(_apiId?.Trim(), out var apiId) || apiId <= 0)
+            _error = "Enter the API ID. It contains only digits.";
+        else if (_apiHash?.Trim() is not { Length: 32 } apiHash || !apiHash.All(char.IsAsciiHexDigit))
+            _error = "Enter the API hash. It has 32 characters: digits and the letters a to f.";
+        else
+            _step = await Telegram.StartSignInAsync(new TelegramAppDetails(apiId, apiHash), _phoneNumber.Trim());
+    }
+
+    private async Task ContinueAsync()
+    {
+        // Spaces can be part of a password but not of a code
+        var answer = _step == SignInStep.Code ? _answer?.Trim() : _answer;
+        if (string.IsNullOrEmpty(answer))
+        {
+            _error = _step == SignInStep.Code ? "Enter the code." : "Enter the password.";
+            return;
+        }
+
+        var nextStep = await Telegram.ContinueSignInAsync(answer);
+        if (nextStep == _step)
+            _error = _step == SignInStep.Code ? "That code was wrong. Try again." : "That password was wrong. Try again.";
+        _step = nextStep;
+    }
+
+    private async Task CancelAsync()
+    {
+        _error = null;
+        _answer = null;
+        await Telegram.CancelSignInAsync();
+        _step = SignInStep.Phone;
+    }
+}

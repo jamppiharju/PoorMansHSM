@@ -1,0 +1,25 @@
+@namespace PoorMansHSM.Relay.Components
+
+<div class="overlay" role="dialog" aria-modal="true" aria-label="QR code">
+    <div class="qr-panel">
+        <h2>For the key @Message.KeyName</h2>
+        <svg class="qr" viewBox="0 0 @_qrCode.Size @_qrCode.Size" shape-rendering="crispEdges" role="img" aria-label="QR code with the encrypted message">
+            <rect width="100%" height="100%" fill="#fff" />
+            <path d="@_qrCode.Path" fill="#000" />
+        </svg>
+        <p>Open PoorMansHSM on the offline phone, tap <strong>Scan QR code</strong> and point it at this screen.</p>
+        <button type="button" class="primary" @onclick="OnClose">Close</button>
+    </div>
+</div>
+
+@code {
+    private QrCodeSvg _qrCode = null!;
+
+    [Parameter, EditorRequired]
+    public EncryptedMessage Message { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    protected override void OnParametersSet() => _qrCode = QrCodeSvg.Create(Message.Text);
+}

@@ -1,0 +1,158 @@
+@page "/"
+@namespace PoorMansHSM.Relay.Pages
+@implements IDisposable
+@inject ITelegramService Telegram
+@inject IDevice Device
+@inject NavigationManager Navigation
+
+@if (_needsSignIn)
+{
+    <SignIn OnSignedIn="LoadAsync" />
+}
+else
+{
+    <header>
+        <h1 tabindex="-1">Chats</h1>
+        <button type="button" class="link" disabled="@_isLoading" @onclick="() => _confirmSignOut = true">Sign out</button>
+    </header>
+
+    <main>
+        @if (_confirmSignOut)
+        {
+            <div class="box">
+                <p>Sign out of Telegram on this device? Your messages stay in Telegram.</p>
+                <div class="buttons">
+                    <button type="button" class="danger" disabled="@_isLoading" @onclick="SignOutAsync">Sign out</button>
+                    <button type="button" class="secondary" @onclick="() => _confirmSignOut = false">Cancel</button>
+                </div>
+            </div>
+        }
+
+        <ErrorBox Message="@_error" OnRetry="RefreshAsync" />
+
+        @if (_people is not null)
+        {
+            <input type="search" placeholder="Search" aria-label="Search for a person" @bind="_filter" @bind:event="oninput" />
+
+            var matches = _people.Where(Matches).ToList();
+            <ul class="people">
+                @foreach (var person in matches)
+                {
+                    <li @key="person.Id">
+                        <button type="button" class="person" @onclick="@(() => Navigation.NavigateTo($"chat/{person.Id}"))">
+                            <span class="name">@person.Name</span>
+                            @if (person.LastReceived is { } received)
+                            {
+                                <span class="detail highlight">Encrypted message, @received.ToLocalTime().ToString("g")</span>
+                            }
+                            else if (person.IsSelf)
+                            {
+                                <span class="detail">Only you can see this chat. Good for trying the app.</span>
+                            }
+                            else if (person.Username is { } username)
+                            {
+                                <span class="detail">@@@username</span>
+                            }
+                        </button>
+                    </li>
+                }
+            </ul>
+            @if (matches.Count == 0)
+            {
+                <p class="note">Nobody with that name in your chats or contacts.</p>
+            }
+        }
+        else if (_isLoading)
+        {
+            <p class="note" role="status">Connecting to Telegram…</p>
+        }
+    </main>
+}
+
+@code {
+    private IReadOnlyList<TelegramPerson>? _people;
+    private string _filter = "";
+    private bool _needsSignIn;
+    private bool _isLoading;
+    private bool _confirmSignOut;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Telegram.MessageReceived += OnMessageReceived;
+        Telegram.ConnectionLost += OnConnectionLost;
+        Device.Resumed += OnResumed;
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        Telegram.MessageReceived -= OnMessageReceived;
+        Telegram.ConnectionLost -= OnConnectionLost;
+        Device.Resumed -= OnResumed;
+    }
+
+    private Task LoadAsync() => LoadAsync(refresh: false);
+
+    private Task RefreshAsync() => LoadAsync(refresh: true);
+
+    private Task LoadAsync(bool refresh) => RunAsync(async () =>
+    {
+        _needsSignIn = !Telegram.IsSignedIn && !await Telegram.ResumeAsync();
+        if (!_needsSignIn)
+            _people = await Telegram.GetPeopleAsync(refresh);
+    });
+
+    private Task SignOutAsync() => RunAsync(async () =>
+    {
+        await Telegram.SignOutAsync();
+        _people = null;
+        _confirmSignOut = false;
+        _needsSignIn = true;
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_isLoading)
+            return;
+
+        _isLoading = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (RelayException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private bool Matches(TelegramPerson person)
+    {
+        var filter = _filter.Trim().TrimStart('@');
+        return person.Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
+            || person.Username?.Contains(filter, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    // Don't touch a sign-in: the user often leaves the app to look up the code
+    private void OnResumed() => Update(() => _needsSignIn ? Task.CompletedTask : RefreshAsync());
+
+    private void OnMessageReceived(TelegramMessage message) => Update(() => _needsSignIn ? Task.CompletedTask : LoadAsync());
+
+    private void OnConnectionLost() => Update(() =>
+    {
+        _error = "The connection to Telegram was lost.";
+        return Task.CompletedTask;
+    });
+
+    private void Update(Func<Task> action) => _ = InvokeAsync(async () =>
+    {
+        await action();
+        StateHasChanged();
+    });
+}

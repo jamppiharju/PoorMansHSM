@@ -1,0 +1,279 @@
+:root {
+    color-scheme: light dark;
+    --background: #f5f7f8;
+    --surface: #ffffff;
+    --text: #172226;
+    --muted: #55656b;
+    --border: #87979d;
+    --accent: #0b6b7a;
+    --on-accent: #ffffff;
+    --danger: #a8261b;
+    --on-danger: #ffffff;
+    --sent: #dceff2;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --background: #12191c;
+        --surface: #1d272b;
+        --text: #e8eff1;
+        --muted: #a3b4ba;
+        --border: #66787f;
+        --accent: #6fd0df;
+        --on-accent: #06262c;
+        --danger: #ffb0a6;
+        --on-danger: #45100a;
+        --sent: #17404a;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+    font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+#app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    max-width: 44rem;
+    margin: 0 auto;
+}
+
+h1:focus {
+    outline: none;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+}
+
+header h1 {
+    flex: 1;
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 1rem 1rem;
+}
+
+footer {
+    padding: 0.75rem 1rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+}
+
+p {
+    margin: 0 0 0.75rem;
+}
+
+a {
+    color: var(--accent);
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+form button {
+    margin-top: 0.5rem;
+}
+
+label {
+    display: block;
+    margin-top: 0.5rem;
+    font-weight: 600;
+}
+
+summary {
+    padding: 0.75rem 0;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+input {
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+}
+
+button {
+    min-height: 3rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.primary {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+.secondary {
+    border-color: var(--border);
+    background: var(--surface);
+}
+
+.danger {
+    background: var(--danger);
+    color: var(--on-danger);
+}
+
+.link {
+    padding: 0.5rem 0;
+    color: var(--accent);
+}
+
+.buttons {
+    display: flex;
+    gap: 0.75rem;
+}
+
+.buttons .primary {
+    flex: 1;
+}
+
+.note,
+.detail {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.note {
+    margin-top: 1rem;
+}
+
+.box {
+    margin: 0 0 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+}
+
+.error {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+.success {
+    border-color: var(--accent);
+}
+
+.people,
+.messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.person {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    min-height: 4rem;
+    background: var(--surface);
+    text-align: left;
+}
+
+.person .detail {
+    font-weight: 400;
+}
+
+.highlight {
+    color: var(--accent);
+}
+
+.messages li {
+    display: flex;
+    flex-direction: column;
+    width: min(20rem, 85%);
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background: var(--surface);
+}
+
+.messages .sent {
+    align-self: flex-end;
+    background: var(--sent);
+}
+
+.messages button {
+    margin-top: 0.5rem;
+}
+
+.name {
+    font-weight: 600;
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    overflow-y: auto;
+    padding: 1rem;
+    background: var(--background);
+}
+
+.qr-panel {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 30rem);
+    margin: auto;
+}
+
+.qr-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.2rem;
+}
+
+.qr {
+    width: 100%;
+    max-height: 65vh;
+    margin-bottom: 0.75rem;
+    border-radius: 0.5rem;
+}
