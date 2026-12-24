@@ -1,423 +1,274 @@
 # PoorMansHSM
 
-A Hardware Security Module (HSM) implementation for Android using .NET MAUI, providing secure key management and cryptographic operations on mobile devices. Includes a Windows Forms test application for encrypting messages.
+PoorMansHSM turns a spare Android phone into an offline safe for secret messages. You write a message on one phone, it is encrypted and shown as a QR code, and only the phone it was meant for can open it.
 
-## Overview
+The phones never need the internet, a SIM card or Wi-Fi. They exchange everything by scanning each other's screens.
 
-PoorMansHSM is an offline Android application that provides basic HSM functionality including:
-- RSA key pair generation and storage in Android Keystore (hardware-backed)
-- Encrypted data decryption using stored private keys
-- QR code scanning for cipher text input
-- QR code generation for public key sharing
-- Contacts, and encrypted messages between phones as QR codes
-- A lock that hides the app while the phone has a network connection
-- SQLite-based local storage with Entity Framework Core and SQLCipher encryption
+- **New here, or not technical?** Start with [How it works](#how-it-works) and follow the [step-by-step guide](#step-by-step-your-first-secret-message).
+- **Using it already?** See [Settings](#settings) and [If something goes wrong](#if-something-goes-wrong).
+- **Developer?** Go to [For developers](#for-developers).
 
-The solution also includes a **Windows Forms Test Application** for:
-- Importing public keys from the HSM via QR code
-- Encrypting messages using imported public keys
-- Generating QR codes of encrypted messages
-- Testing the end-to-end encryption workflow
+> [!WARNING]
+> **Besides the Delete key button, four things destroy your keys for good.** There is no backup and nobody can restore them, and messages made for a lost key can never be read again.
+> 1. Uninstalling the app or clearing its data.
+> 2. Turning off the phone's screen lock (PIN, pattern or password).
+> 3. Resetting the phone.
+> 4. Choosing [paranoia level 3](#paranoia-level) if the app then sees that the phone is online, even for a moment.
 
-## Architecture
+---
 
-The solution follows a clean architecture pattern with the following projects:
+## How it works
 
-### Source Projects
+Think of a mailbox with a slot. Anyone can put a letter in, but only the person with the key can take it out.
 
-- **PoorMansHSM.Domain** (.NET 9) - Core domain entities and interfaces
-  - `KeyPair` entity - Represents RSA key pairs
-  - `ICryptoService` interface - Defines cryptographic operations
-  - `ISecureKeyStore` interface - Hardware-backed key storage abstraction
+| Word in the app | What it means |
+|---|---|
+| **Key** | Your mailbox. You create it on your phone and give it a name. |
+| **Public key** | The slot. It is the QR code you show others so they can write to you. It is safe to share. |
+| **Private key** | The key that opens the mailbox. It stays inside your phone and the app never shows it to anyone, not even you. |
+| **Contact** | Someone whose public key you have scanned, so you can write to them. |
+| **Encrypted message** | A locked letter. It looks like nonsense to everyone except the person it is for. |
 
-- **PoorMansHSM.Infrastructure** (.NET 9) - Implementation layer
-  - `SecureCryptoService` - RSA encryption/decryption with audit logging
-  - `SecurityAuditLogger` - Comprehensive security event logging
-  - `HsmDbContext` - EF Core database context with SQLCipher encryption
-  - SQLite database for persistent storage
+The name comes from *hardware security module* (HSM), an expensive device that companies use to guard their keys. This is the poor man's version: an old phone.
 
-- **PoorMansHSM.Migrations** (.NET 9) - EF Core migrations project
-  - Design-time DbContext factory
-  - Database migration management
+### What it is good for
 
-- **PoorMansHSM.Maui** (.NET 10 Android) - .NET MAUI Android HSM application
-  - `MainPage` - Scan or paste a message or public key, and lists of contacts and keys
-  - `WriteMessagePage` - Write a message to a contact
-  - `SealedMessagePage` - QR code with the encrypted message
-  - `OnlinePage` - Replaces the app while the phone is online
-  - `LockPage` - Replaces the app until the user unlocks
-  - `SettingsPage` - Paranoia level and how long messages are kept
-  - `AndroidNetworkGuard` - Follows the phone's network connections
-  - `KeyPage` - Public key QR code, sharing and deletion
-  - `MessagePage` - Decrypted message, protected from screenshots
-  - `ScanCipherPage` - QR code scanning for cipher input
-  - `AndroidSecureKeyStore` - Android Keystore integration
-  - ZXing.Net.MAUI for barcode scanning
-  - SkiaSharp for QR code generation
+- Passing on a password, a code or a recovery phrase in person, without it ever touching the internet.
+- Keeping your private messages on a phone that can't be reached over a network.
 
-- **TestApplicationForHSM** (.NET 9 Windows) - Windows Forms test application
-  - Import public keys via QR code (webcam, file, or clipboard)
-  - Encrypt messages using RSA-OAEP
-  - Generate QR codes for encrypted messages
-  - Multiple delivery service integrations (clipboard, email, messaging apps)
+### What it does not do
 
-### Test Projects
+- **It does not prove who wrote a message.** Anyone who has seen your public key can write to you.
+- **It does not send anything by itself.** You show a QR code, and the other person scans it.
+- **It is not for long texts.** One message holds about 200 characters.
+- **It has not been reviewed by independent security experts.** Don't rely on it where a mistake could put someone in danger.
 
-- **PoorMansHSM.Domain.Tests** - Domain layer tests
-- **PoorMansHSM.Infrastructure.Tests** - Infrastructure tests with EF InMemory
-- **PoorMansHSM.Maui.Tests** - MAUI application tests
+---
 
-## Cryptographic Details
+## Step by step: your first secret message
 
-### RSA Configuration
-- **Key Size:** 2048 bits
-- **Padding:** OAEP with SHA-1 (for Android Keystore compatibility)
-- **Max Message Length:** 214 bytes (due to OAEP overhead)
+In this example **Anna** wants to send a secret to **Ben**. Each of them has a phone with the app.
 
-### Why SHA-1 for OAEP?
-Android Keystore hardware-backed security only supports SHA-1 for the MGF1 (Mask Generation Function) in OAEP padding. While SHA-1 has known collision vulnerabilities, these don't apply to OAEP's use case where SHA-1 is used as a random oracle, not for collision resistance. This is a secure configuration for RSA encryption.
+```mermaid
+sequenceDiagram
+    participant A as Anna's phone
+    participant B as Ben's phone
+    Note over B: 1. Ben creates a key
+    B->>A: 2. Anna scans Ben's public key
+    Note over A: 3. Anna writes a message
+    A->>B: 4. Ben scans the encrypted message
+    Note over B: 5. Ben unlocks and reads it
+```
 
-## Prerequisites
+### Before you start
 
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) (for Domain, Infrastructure, Tests, and Windows app)
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (for MAUI project)
-- Visual Studio 2022 17.8+ with:
-  - .NET MAUI workload (for Android development)
-  - Windows Forms workload (for test application)
-- Android SDK (installed via Visual Studio MAUI workload)
-- An Android 6.0 (API 23) or later device or emulator
+Do this on both phones:
 
-## Getting Started
+1. **Use a spare phone** with Android 6.0 or later and a working camera.
+2. **Turn on a screen lock** (PIN, pattern or password) in the phone's settings. Add a fingerprint too if you like. The app can't create keys without a screen lock.
+3. **Install the app.** It is not in Google Play. You need the installation file, which ends in `.apk`. Get it from someone you trust, or [build it yourself](#build-an-installation-file). Copy it to the phone with a USB cable, open it and follow Android's instructions.
+4. **Take the phone offline.** Turn off Wi-Fi, take out the SIM card and turn off any eSIM. Flight mode alone may not be enough, because the SIM card can still count as active.
+5. **Open the app** and unlock it with your fingerprint, face or screen lock.
 
-### Building the Solution
+If the app says **"Locked: this phone is not offline"**, it also says what is still on. It opens when that is turned off.
+
+### 1. Ben creates a key
+
+1. Next to **Your keys**, tap **New key**.
+2. Give the key a name, for example `Ben`. Others see this name, so don't put a secret in it.
+3. Tap **Create**. Ben's QR code appears.
+
+Ben only does this once. The same key can receive any number of messages, from any number of people.
+
+### 2. Anna adds Ben as a contact
+
+1. Ben keeps his QR code on the screen. He can find it again by tapping the key under **Your keys**.
+2. Anna taps **Add contact** and points the camera at Ben's screen. The first time, Android asks for permission to use the camera.
+3. Anna types a name for the contact and taps **Save**.
+
+Do this face to face. Then Anna knows that the key really is Ben's and not someone else's.
+
+### 3. Anna writes the message
+
+1. After saving the contact, Anna comes straight to the message page. Later she taps **Ben** under **Write a message**.
+2. She types the message. The app shows how much room is left. Letters such as å, ä and ö count as two, and an emoji as four or more.
+3. She taps **Create QR code**.
+
+The message is now encrypted. Not even Anna can open it again, so she should make sure that Ben gets it before she taps **Done**. If she leaves the app before creating the QR code, the text is gone.
+
+### 4. Ben scans the message
+
+1. Anna shows her screen.
+2. Ben taps **Scan QR code** and points the camera at it.
+
+### 5. Ben reads it
+
+1. Ben unlocks with his fingerprint, face or screen lock. The app asks for every message.
+2. The message is shown. It can't be captured in a screenshot, and it disappears when he taps **Hide message** or leaves the app.
+
+**Copy** puts the text on the phone's clipboard, where other apps may be able to read it, so avoid it unless you need it.
+
+Unless Ben has [chosen to keep messages](#keep-messages), it can't be opened from the app again after that. He would need to scan the QR code once more.
+
+**To answer, do the same in the other direction:** Anna creates a key, Ben adds her as a contact and writes back.
+
+### If you are not in the same place
+
+Exchange public keys when you meet. After that, an encrypted message can travel any way you like, because it is useless to everyone but the recipient:
+
+1. Use another phone to photograph the QR code on Anna's screen, and send the photo as usual.
+2. Ben opens the photo on a computer or another phone, and scans it with his offline phone.
+
+Others may still see *that* you sent something and to whom, but not what it says. The name of Ben's key is readable in the QR code.
+
+---
+
+## Settings
+
+Tap **Settings** at the top of the start page.
+
+### Paranoia level
+
+This decides what happens if Wi-Fi is turned on, a SIM is active or the phone gets internet. The app always locks. The level decides what is deleted as well.
+
+| Level | Messages | Keys and contacts | Choose it if |
+|---|---|---|---|
+| **1** (default) | Kept | Kept | You want protection without the risk of losing anything. |
+| **2** | Deleted | Kept | Kept messages must not be left on a phone that has been online. |
+| **3** | Deleted | **Deleted** | Losing everything is better than the smallest risk that someone gets in. |
+
+> [!CAUTION]
+> Level 3 doesn't ask first. If someone turns on Wi-Fi by mistake, all your keys are gone for good.
+
+The app checks while it is running and when you open it. It can't tell if the phone was online while the app was closed.
+
+### Keep messages
+
+| Choice | What happens |
+|---|---|
+| **Delete immediately after reading** (default) | Nothing is saved. |
+| **2 hours** or **24 hours** | You can open the message again from the start page during that time, counted from when you first read it. |
+
+Kept messages stay encrypted, and you unlock every time you open one. Tap **Delete now** on a message to remove it earlier. If the app isn't running when the time is up, the message is deleted the next time you open the app.
+
+---
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| **Locked: this phone is not offline** | Turn off Wi-Fi, take out the SIM card and turn off any eSIM. The page says which one is still on. |
+| **Turn on a screen lock … first** | Set a PIN, pattern or password in the phone's settings, then create the key again. |
+| **Camera is off** | Tap **Open settings** and allow the camera. |
+| The camera doesn't react to the QR code | Turn up the brightness on the phone that shows the code, hold the phones 15–30 cm apart, and avoid reflections. |
+| **Key not found** | The message was made for a key that isn't on this phone. Scan it with the phone where that key was created. |
+| **This is your own key** | You scanned your own QR code. The *other* person should scan it to write to you. |
+| **You already have a contact named …** | Choose another name. If the person has a new key, delete the old contact first. |
+| **The message could not be decrypted** | The message is damaged, or was made for an older key with the same name. Let the sender scan your key again and send a new message. |
+| **The key … stopped working when the screen lock was turned off** | The key can't be repaired. Create a new one and let your contacts scan it. |
+| The key's page says the key **was created before keys had a lock** | Create a new key, let your contacts scan it, and delete the old one when you no longer need its messages. |
+| Android refuses to install an update | **Don't uninstall the app. That deletes your keys.** The new file is probably signed with a different key than the app you have, for example because it was built on another computer. Ask whoever gave you the app for an update signed with the same key. |
+
+### Questions
+
+**What if I lose the phone?**
+The finder needs your fingerprint, face or screen lock to open the app or read a message. Use a long PIN. You lose the keys too, so ask your contacts to delete you and scan a new key.
+
+**Can I move my keys to a new phone?**
+No. Keys can't leave the phone where they were created. Create new ones on the new phone and let your contacts scan them.
+
+**Can I change my PIN or fingerprint?**
+You can change them. Just don't turn the screen lock *off*.
+
+**Can I write to several people at once?**
+No. Each message is made for one contact.
+
+---
+
+## Writing from a Windows computer
+
+There is also a Windows program that can write messages to a phone. It was made for testing. It can't read messages, and a normal computer is less protected than an offline phone, so use two phones for real secrets.
+
+1. **Add the key.** Open the **🔑 Keys** tab, click **📷 Scan from Webcam** and hold the phone's public key in front of the webcam. You can also use **📂 Scan from File**, **📋 Scan from Clipboard**, or paste the text. Then click **⬇️ Import Key**.
+2. **Write.** Open the **🔒 Encrypt** tab, choose the key, type the message and click **🔐 Encrypt**.
+3. **Hand it over.** Scan the QR code on the computer screen with the phone. You can also use **💾 Save QR Code** or **📋 Copy to Clipboard**, or send it from the **📤 Send** tab.
+
+Importing a key replaces any key with the same name, without asking.
+
+On the **📤 Send** tab, email needs your mail server's settings. WhatsApp, Telegram and Signal only open the app or website, where you finish sending yourself. To send a QR code there you attach the image yourself; for Signal it is already copied, so you can paste it.
+
+---
+
+## For developers
+
+### What you need
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) for the Android app, the libraries and the tests.
+- The .NET MAUI Android workload: `dotnet workload install maui-android`.
+- Android SDK platform 36 and a JDK (17 or 21). Visual Studio installs both with its .NET MAUI workload.
+- [.NET 9 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/9.0), only to run the Windows program.
+- Visual Studio 2026 if you want an IDE. Visual Studio 2022 does not support .NET 10.
+
+### Build and test
 
 ```bash
-# Clone the repository
 git clone https://github.com/jamppiharju/PoorMansHSM.git
 cd PoorMansHSM
 
-# Restore dependencies
-dotnet restore
-
-# Build the entire solution
-dotnet build
-```
-
-### Running Tests
-
-```bash
-# Run all tests
-dotnet test
-
-# Run specific test project
+# Tests
 dotnet test tests/PoorMansHSM.Domain.Tests
 dotnet test tests/PoorMansHSM.Infrastructure.Tests
+dotnet test tests/PoorMansHSM.Maui.Tests
+
+# Windows program (on Windows)
+dotnet run --project TestApplicationForHSM
 ```
 
-### Running the MAUI HSM App
+To run the Android app from Visual Studio, open `PoorMansHSM.sln`, set `PoorMansHSM.Maui` as the startup project, choose a device and press F5.
 
-**Using Visual Studio:**
-1. Open `PoorMansHSM.sln`
-2. Set `PoorMansHSM.Maui` as the startup project
-3. Select an Android emulator or connected device
-4. Press F5 to build and run
+### Build an installation file
 
-### Running the Windows Test Application
-
-**Using Visual Studio:**
-1. Open `PoorMansHSM.sln`
-2. Set `TestApplicationForHSM` as the startup project
-3. Press F5 to build and run
-
-**Using Command Line:**
 ```bash
-cd TestApplicationForHSM
-dotnet run
+dotnet publish src/PoorMansHSM.Maui -c Release -f net10.0-android -p:AndroidPackageFormat=apk
 ```
 
----
+The file is `src/PoorMansHSM.Maui/bin/Release/net10.0-android/publish/com.poormanshsm.maui-Signed.apk`. Install it over USB with `adb install -r <file>`.
 
-## Writing Between Phones
+Build on Windows. On Linux the build stops with `Failed to resolve assembly: 'ZXing.Net.Maui.Controls'`, because the library's file name is spelled `ZXing.Net.MAUI.Controls` and Linux tells the two apart. Changing the spelling in `ScanCipherPage.xaml` gets past it.
 
-Phones exchange everything by scanning each other's screens. No network is needed.
-
-1. On the recipient's phone, open a key under **"Your keys"** to show its QR code.
-2. On the sender's phone, tap **"Add contact"** (or **"Scan QR code"**), scan the code and give the contact a name. This is only needed once per key.
-3. Write the message and tap **"Create QR code"**. The length limit is 214 bytes, where a letter such as å takes two.
-4. On the recipient's phone, tap **"Scan QR code"**, scan the message and unlock.
-
-Compare names in person: a contact is whoever showed you the code. A message does not prove who wrote it, because anyone with the public key can write to it.
-
-### Unlocking the app
-
-The app asks for fingerprint, face or screen lock when it opens and every time you come back to it. Leaving the app closes whatever it showed, including an unsent draft. Decrypting a message always asks again.
-
-### The phone must be offline
-
-The app has no internet permission, so Android does not let it send anything itself. It also refuses to work while Wi-Fi is switched on, there is an active SIM or eSIM, or any network offers internet. What else happens is chosen under **Settings**, **Paranoia level**:
-
-1. Lock the app and delete nothing (default)
-2. Lock and delete all messages
-3. Lock and delete all messages, keys and contacts. This can't be undone.
-
-The check runs while the app is running and when it is opened. It can't tell whether the phone was online while the app was closed.
-
-### Kept messages
-
-**Settings**, **Keep messages** decides if a message is deleted immediately after reading (default), after 2 hours or after 24 hours. Only the encrypted text is kept. Messages do not show who sent them, so the setting applies to all. If the app is not running when the time is up, the message is deleted the next time the app opens.
+Unless you configure your own signing key, the file is signed with the debug key of the computer that built it. Android only accepts updates signed with the same key, so build every update on the same computer, or [sign with your own key](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli) from the start.
 
 ### Test version
 
-The test version has a switch that turns off the Wi-Fi and SIM check, so the app can be tried on ordinary phones. It is included in Debug builds and in Release builds made with `-p:TestVersion=true`, which are named "PoorMansHSM TEST". Don't use it for real keys.
+The test version has a switch, in the settings and on the locked page, that turns off the Wi-Fi and SIM check so that the app can be tried on ordinary phones. Debug builds always have it. Release builds get it with `-p:TestVersion=true`. The app is then called "PoorMansHSM TEST", but it has the same app ID, so it replaces the normal version instead of being installed beside it. Don't use it for real secrets.
 
----
+### Projects
 
-## How To Use: Complete Workflow
+| Project | Target | Contents |
+|---|---|---|
+| `src/PoorMansHSM.Domain` | .NET 10 | Entities, interfaces, the text format and public key encryption |
+| `src/PoorMansHSM.Infrastructure` | .NET 10 | Encrypted database, contacts, kept messages, audit log and the paranoia levels |
+| `src/PoorMansHSM.Migrations` | .NET 10 | Entity Framework Core migrations |
+| `src/PoorMansHSM.Maui` | .NET 10 for Android | The phone app, with the Android Keystore, unlocking and the network check |
+| `TestApplicationForHSM` | .NET 9 for Windows | The Windows program |
+| `tests/*` | .NET 10 | Tests for the first two, and placeholder tests for the phone app |
 
-This guide walks you through the complete process of generating keys on the Android HSM, encrypting messages on Windows, and decrypting them back on Android.
+### Technical details
 
-### Step 1: Create a Key on Android HSM
+- **Text format:** `alias:base64`, both for public keys (X.509 SubjectPublicKeyInfo) and encrypted messages. The app tells them apart by trying to read the data as a public key. The text is split at the last colon, so an alias can contain colons.
+- **Encryption:** RSA 2048 with OAEP and SHA-1, which allows 214 bytes of UTF-8 text per message. SHA-1 is used because the Android Keystore supports it for OAEP on all Android versions. Its known collision weaknesses don't apply to OAEP.
+- **Private keys:** created in the Android Keystore and never exported. They are kept in secure hardware if the phone has it, and the key's page shows whether it does.
+- **Unlocking:** on Android 11 and later the Keystore requires an unlock for each decryption. On Android 6 to 10 an unlock is valid for 10 seconds.
+- **Database:** SQLite encrypted with SQLCipher. The password is kept in Android SecureStorage.
+- **Network:** release builds do not request the internet permission. It locks if Wi-Fi is on, a SIM is active or any network offers internet.
+- **Backup:** Android backup is turned off, because the keys can't be moved anyway.
 
-1. Turn on a **screen lock** (PIN, pattern or password) on the phone if it doesn't have one. The app requires it to create keys.
-2. **Launch the PoorMansHSM app** on your Android device/emulator
-3. Tap **"New key"** and give the key a name
-   - The app generates a 2048-bit RSA key pair
-   - The private key is stored in Android Keystore and can only be used after you unlock with fingerprint, face or screen lock
-   - The public key is stored in the encrypted SQLite database
+### More documentation
 
-If you turn off the screen lock, Android makes the key unusable for good.
+- [SECURITY.md](SECURITY.md): security design and remaining risks
+- [CHANGELOG.md](CHANGELOG.md): what has changed
+- [QUICK_START.md](QUICK_START.md): code examples for the crypto services
 
-### Step 2: Export the Public Key via QR Code
+## Questions and bugs
 
-1. The key's page opens when the key is created. You can also tap a key under **"Your keys"**.
-2. The **QR code** contains only the public key, so it is safe to share:
-   - Format: `alias:publicKeyBase64`
-3. Tap **"Share as text"** to send the public key without a QR code
-
-The page also shows whether the key is locked and stored in secure hardware, and lets you delete it.
-
-### Step 3: Import the Public Key into Windows Test App
-
-**Option A: Scan from Webcam**
-1. Launch `TestApplicationForHSM` on Windows
-2. Go to the **"🔑 Keys"** tab
-3. Click **"📷 Scan from Webcam"**
-4. Select your camera from the dropdown
-5. Hold the Android device's QR code in front of the webcam
-6. The QR content will be automatically detected and filled in
-7. Click **"⬇️ Import Key"**
-
-**Option B: Scan from Image File**
-1. Take a screenshot of the QR code on your Android device
-2. Transfer the image to your Windows PC
-3. Click **"📂 Scan from File"** and select the image
-4. Click **"⬇️ Import Key"**
-
-**Option C: Scan from Clipboard**
-1. Copy a screenshot of the QR code to your clipboard
-2. Click **"📋 Scan from Clipboard"**
-3. Click **"⬇️ Import Key"**
-
-**Option D: Manual Entry**
-1. If you have the raw key data, paste it in the format: `alias:publicKeyBase64`
-2. Click **"⬇️ Import Key"**
-
-### Step 4: Encrypt a Message on Windows
-
-1. Go to the **"🔒 Encrypt"** tab
-2. **Select the imported key** from the "Select Key" dropdown
-3. **Type your message** in the text area
-   - Maximum 214 bytes (shown in the byte counter)
-   - Messages are encrypted using RSA-OAEP with SHA-1
-4. Click **"🔐 Encrypt"**
-5. The encrypted message appears in two formats:
-   - **Text:** Base64-encoded cipher text with alias prefix
-   - **QR Code:** Visual representation for easy scanning
-
-### Step 5: Transfer the Encrypted Message
-
-**Option A: QR Code (Recommended)**
-1. Click **"💾 Save QR Code"** to save as PNG image
-2. Display this QR code on your screen for the Android device to scan
-
-**Option B: Copy to Clipboard**
-1. Click **"📋 Copy to Clipboard"**
-2. Transfer the text via email, messaging app, or file
-
-**Option C: Direct Send (if configured)**
-1. Go to the **"📤 Send"** tab
-2. Select a delivery service (Email, WhatsApp, Telegram, Signal)
-3. Configure the service settings if needed
-4. Enter the recipient
-5. Click **"📨 Send Message"** or **"📱 Send QR Code"**
-
-### Step 6: Decrypt on Android HSM
-
-1. Tap **"Scan QR code"** and point the camera at the encrypted message, or copy the message text (`alias:encryptedDataBase64`) and tap **"Paste"**
-2. Unlock with fingerprint, face or screen lock
-3. Read the message. It is hidden when you leave the app, is only kept if you chose that in the settings, and can't be captured in a screenshot.
-
-### Complete Flow Diagram
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                     ANDROID HSM (MAUI App)                       │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────────┐  │
-│  │  Generate   │───▶│  Display    │───▶│  Public Key QR     │  │
-│  │  Key Pair   │    │  Public Key │    │  (safe to share)   │  │
-│  └─────────────┘    └─────────────┘    └──────────┬──────────┘  │
-│                                                    │             │
-│  ┌─────────────┐    ┌─────────────┐               │             │
-│  │  Decrypted  │◀───│   Decrypt   │◀──────────────┼─────────┐   │
-│  │  Message    │    │   Message   │               │         │   │
-│  └─────────────┘    └─────────────┘               │         │   │
-└───────────────────────────────────────────────────┼─────────┼───┘
-                                                    │         │
-                    ┌───────────────────────────────┘         │
-                    ▼                                         │
-┌─────────────────────────────────────────────────────────────┼───┐
-│                  WINDOWS TEST APP (WinForms)                │   │
-│  ┌─────────────┐    ┌─────────────┐    ┌─────────────────┐  │   │
-│  │   Import    │───▶│   Encrypt   │───▶│  Encrypted QR   │──┘   │
-│  │  Public Key │    │   Message   │    │  or Text        │      │
-│  └─────────────┘    └─────────────┘    └─────────────────┘      │
-└─────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## Project Structure
-
-```
-PoorMansHSM/
-├── src/
-│   ├── PoorMansHSM.Domain/
-│   │   ├── Entities/
-│   │   │   └── KeyPair.cs
-│   │   └── Interfaces/
-│   │       ├── ICryptoService.cs
-│   │       ├── ISecureKeyStore.cs
-│   │       └── ISecurityAuditLogger.cs
-│   ├── PoorMansHSM.Infrastructure/
-│   │   ├── Data/
-│   │   │   ├── HsmDbContext.cs
-│   │   │   └── SqlCipherHelper.cs
-│   │   └── Services/
-│   │       ├── SecureCryptoService.cs
-│   │       └── SecurityAuditLogger.cs
-│   ├── PoorMansHSM.Migrations/
-│   │   └── Program.cs
-│   └── PoorMansHSM.Maui/
-│       ├── MainPage.xaml(.cs)
-│       ├── ScanCipherPage.xaml(.cs)
-│       ├── MauiProgram.cs
-│       └── Platforms/
-│           └── Android/
-│               ├── AndroidManifest.xml
-│               └── Services/
-│                   └── AndroidSecureKeyStore.cs
-├── TestApplicationForHSM/
-│   ├── Form1.cs (Main UI)
-│   ├── Forms/
-│   │   └── WebcamScannerForm.cs
-│   ├── Interfaces/
-│   │   ├── IPublicKeyStore.cs
-│   │   ├── IMessageEncryptor.cs
-│   │   ├── IQrCodeGenerator.cs
-│   │   ├── IQrCodeScanner.cs
-│   │   └── IMessageDeliveryService.cs
-│   └── Services/
-│       ├── FilePublicKeyStore.cs
-│       ├── RsaMessageEncryptor.cs
-│       ├── ZXingQrCodeGenerator.cs
-│       ├── ZXingQrCodeScanner.cs
-│       └── MessageDelivery/
-│           ├── ClipboardDeliveryService.cs
-│           ├── EmailDeliveryService.cs
-│           ├── WhatsAppDeliveryService.cs
-│           ├── TelegramDeliveryService.cs
-│           └── SignalDeliveryService.cs
-├── tests/
-│   ├── PoorMansHSM.Domain.Tests/
-│   ├── PoorMansHSM.Infrastructure.Tests/
-│   └── PoorMansHSM.Maui.Tests/
-├── PoorMansHSM.sln
-├── README.md
-└── SECURITY.md
-```
-
-## Key Dependencies
-
-### MAUI App
-- **Microsoft.EntityFrameworkCore.Sqlite** - SQLite database provider
-- **SQLitePCLRaw.bundle_sqlcipher** - SQLCipher encryption
-- **ZXing.Net.Maui** - QR code scanning
-- **SkiaSharp** - QR code generation
-
-### Windows Test App
-- **OpenCvSharp4** - Webcam capture for QR scanning
-- **ZXing.Net.Bindings.Windows.Compatibility** - QR code encoding/decoding
-
-### Testing
-- **xUnit** - Testing framework
-- **Moq** - Mocking framework
-- **Microsoft.EntityFrameworkCore.InMemory** - In-memory database for testing
-
-## Security Considerations
-
-✅ **Production-Ready Security Features Implemented** - See `SECURITY.md` for complete details.
-
-### Implemented Security Features:
-- ✅ **Android Keystore Integration** - Private keys stored in hardware-backed keystore
-- ✅ **Database Encryption (SQLCipher)** - AES-256 encryption with PBKDF2-HMAC-SHA512
-- ✅ **Secure Key Deletion** - Proper cleanup from Keystore and database
-- ✅ **Error Handling and Logging** - Comprehensive logging without exposing secrets
-- ✅ **Security Auditing** - Complete audit trail of all cryptographic operations
-- ✅ **RSA-OAEP Encryption** - Secure asymmetric encryption with proper padding
-
-### Key Security Architecture:
-- Private keys never leave the Android Keystore (hardware-backed)
-- Database encrypted with password stored in Android SecureStorage
-- All operations logged to encrypted audit trail
-- Defense in depth with multiple security layers
-- Public keys can be safely shared via QR codes
-
-### Additional Production Considerations:
-- Enable biometric authentication for key access
-- Implement key rotation policies
-- Add remote attestation (SafetyNet/Play Integrity)
-- Consider root detection on user devices
-
-See `SECURITY.md` for detailed security architecture and audit recommendations.
-
-## Troubleshooting
-
-### QR Code Not Scanning
-- Ensure good lighting conditions
-- Hold the QR code steady and within the camera frame
-- Try using "Scan from File" with a screenshot instead
-
-### Decryption Fails with "Key not found"
-- Verify the alias in the encrypted message matches a key in the HSM
-- Check that you generated the key pair before trying to decrypt
-
-### "IllegalBlockSizeException" on Android
-- This indicates a padding mismatch - ensure both apps use OAEP with SHA-1
-- Regenerate the key pair and re-encrypt the message
-
-### Webcam Not Working (Windows)
-- Check that no other application is using the webcam
-- Try selecting a different camera from the dropdown
-- Ensure webcam drivers are installed
-
-## License
-
-[Specify your license here]
-
-## Contributing
-
-[Add contribution guidelines if applicable]
-
-## Support
-
-For issues and questions, please use the [GitHub Issues](https://github.com/jamppiharju/PoorMansHSM/issues) page.
+Use [GitHub Issues](https://github.com/jamppiharju/PoorMansHSM/issues). Never include a private message or a screenshot of one.
