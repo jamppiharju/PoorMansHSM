@@ -4,7 +4,15 @@ PoorMansHSM turns a spare Android phone into an offline safe for secret messages
 
 The phones never need the internet, a SIM card or Wi-Fi. They exchange everything by scanning each other's screens.
 
+There are two apps:
+
+| App | Where it runs | What it does |
+|---|---|---|
+| **PoorMansHSM** | A spare Android phone that is always **offline** | Keeps your keys, and writes and reads secret messages |
+| **PoorMansHSM Relay** (optional) | Your ordinary **online** phone or Windows computer | Sends the encrypted messages through Telegram when you are far apart |
+
 - **New here, or not technical?** Start with [How it works](#how-it-works) and follow the [step-by-step guide](#step-by-step-your-first-secret-message).
+- **Far from the person you write to?** See [Sending through Telegram](#sending-through-telegram).
 - **Using it already?** See [Settings](#settings) and [If something goes wrong](#if-something-goes-wrong).
 - **Developer?** Go to [For developers](#for-developers).
 
@@ -35,6 +43,7 @@ The name comes from *hardware security module* (HSM), an expensive device that c
 
 - Passing on a password, a code or a recovery phrase in person, without it ever touching the internet.
 - Keeping your private messages on a phone that can't be reached over a network.
+- Sending a secret to someone far away, with [Relay](#sending-through-telegram), after you have met once to exchange keys.
 
 ### What it does not do
 
@@ -114,7 +123,9 @@ Unless Ben has [chosen to keep messages](#keep-messages), it can't be opened fro
 
 ### If you are not in the same place
 
-Exchange public keys when you meet. After that, an encrypted message can travel any way you like, because it is useless to everyone but the recipient:
+Exchange public keys when you meet. After that, an encrypted message can travel any way you like, because it is useless to everyone but the recipient.
+
+The easiest way is [the Relay app, which uses Telegram](#sending-through-telegram). You can also send a photo:
 
 1. Use another phone to photograph the QR code on Anna's screen, and send the photo as usual.
 2. Ben opens the photo on a computer or another phone, and scans it with his offline phone.
@@ -125,7 +136,11 @@ Others may still see *that* you sent something and to whom, but not what it says
 
 ## Sending through Telegram
 
-**PoorMansHSM Relay** is a separate app for your *ordinary*, online phone or your Windows computer. It carries encrypted messages between the offline phones, from your own Telegram account. It can't read them, and it never has any keys.
+**PoorMansHSM Relay** is a separate app for your *ordinary* phone or your Windows computer. Think of it as the postman: it carries the locked letters between the offline phones, but it has no key and can't open them. It sends them from your own Telegram account.
+
+![Four screens in Relay: signing in, choosing a person, sending an encrypted message, and showing a received message as a QR code](docs/images/relay-screens.png)
+
+In this example, **Anna** and **Ben** have met and exchanged public keys. Now they live in different cities, and Anna wants to send Ben a secret. Each of them has an offline phone with PoorMansHSM and an ordinary phone or computer with Relay.
 
 ```mermaid
 sequenceDiagram
@@ -133,31 +148,51 @@ sequenceDiagram
     participant R as Anna's Relay app
     participant S as Ben's Relay app
     participant B as Ben's offline phone
-    A->>R: 1. Scan the encrypted message
-    R->>S: 2. Telegram
-    S->>B: 3. Scan the encrypted message
+    Note over A: 1. Anna writes a message
+    A->>R: 2. Relay scans the encrypted message
+    R->>S: 3. Telegram delivers it
+    S->>B: 4. Ben's offline phone scans it
+    Note over B: 5. Ben unlocks and reads it
 ```
 
 > [!IMPORTANT]
-> Don't install Relay on the offline phone. It needs the internet, and the offline phone must not have it.
+> Never install Relay on the offline phone. Relay needs the internet, and the offline phone must not have it.
 
-**The first time**
+### Get Relay ready
 
-1. Meet and [exchange public keys](#2-anna-adds-ben-as-a-contact). Relay refuses to send public keys, because someone could swap them on the way.
-2. Sign in at [my.telegram.org](https://my.telegram.org/apps), choose **API development tools** and create an app. You get an **API ID** and an **API hash**, which Telegram requires from every app that isn't its own. Never share the API hash.
-3. Open Relay, enter your phone number, the API ID and the API hash, and then the code that Telegram sends you.
+Anna and Ben each do this once.
 
-**To send**, choose a person, tap **Scan QR code to send**, scan the encrypted message on the offline phone and tap **Send**. Relay only accepts encrypted messages, so you can't send readable text by mistake.
+1. **Exchange public keys face to face**, as in [step 2 above](#2-anna-adds-ben-as-a-contact). Relay refuses to send public keys, because someone could swap them on the way.
+2. **Have a Telegram account.** If you don't, create one with the official Telegram app first.
+3. **Install Relay.** There is no ready-made download yet, so ask someone technical to [build it](#build-and-test) for you. It runs on Windows 10 or 11 and on Android 7.0 or later.
+4. **Get an API ID and an API hash.** Telegram requires them from every app that isn't its own. Sign in at [my.telegram.org](https://my.telegram.org/apps), choose **API development tools** and create an app. Any name will do. Never share the API hash.
+5. **Sign in.** Open Relay, fill in your phone number (with the country code, for example +46), the API ID and the API hash, and tap **Send code**. Enter the code that Telegram sends you, and your password if you use two-step verification in Telegram.
 
-**To read**, choose the person, tap **Show QR code** and scan it with the offline phone. If the other person doesn't have Relay, the message is ordinary text in their Telegram chat.
+Relay is new, so try it on your own first: send an encrypted message to **Saved Messages**, a chat that only you can see.
 
-To try it on your own, use the chat **Saved Messages**.
+### Anna sends
 
-**Good to know**
+1. On the offline phone, Anna [writes the message](#3-anna-writes-the-message) to Ben and taps **Create QR code**.
+2. In Relay, she chooses Ben and taps **Scan QR code to send**.
+3. She points the camera at the offline phone.
+4. She checks that the right name is shown and taps **Send**.
 
-- Telegram sees who you write to and when, and the name of the key, but not what the message says.
-- Relay gets access to your Telegram account, like any other device where you sign in. Tap **Sign out** to end it, or end it from the list of devices in Telegram.
-- Telegram keeps an extra eye on accounts that use unofficial apps. Ordinary private messages are fine, but mass messages can get the account blocked.
+Relay only accepts encrypted messages, so she can't send readable text by mistake.
+
+### Ben reads
+
+1. In Relay, Ben chooses Anna. The newest message is at the top.
+2. He taps **Show QR code**.
+3. On his offline phone he taps **Scan QR code** and points it at Relay's screen.
+4. He unlocks and [reads the message](#5-ben-reads-it).
+
+Relay doesn't notify you about new messages, but the official Telegram app does if you have it. There the message looks like a long row of random letters. Open Relay to turn it into a QR code.
+
+### What Telegram can see
+
+- **Telegram sees** who you write to, when, and the name of the key. It doesn't see what the message says.
+- **Relay has access to your Telegram account**, like any other device where you sign in. Tap **Sign out** in Relay to end it. If you lose the phone or computer, end it from the list of devices in the official Telegram app.
+- **Telegram keeps an extra eye on accounts that use unofficial apps.** Ordinary private messages should be fine, but mass messages can get the account blocked.
 
 ---
 
@@ -207,6 +242,18 @@ Kept messages stay encrypted, and you unlock every time you open one. Tap **Dele
 | The key's page says the key **was created before keys had a lock** | Create a new key, let your contacts scan it, and delete the old one when you no longer need its messages. |
 | Android refuses to install an update | **Don't uninstall the app. That deletes your keys.** The new file is probably signed with a different key than the app you have, for example because it was built on another computer. Ask whoever gave you the app for an update signed with the same key. |
 
+**In Relay**
+
+| What you see | What to do |
+|---|---|
+| **Telegram did not accept the API ID and API hash** | Copy both again from [my.telegram.org](https://my.telegram.org/apps). |
+| **Could not reach Telegram** or **The connection to Telegram was lost** | Check the internet connection and tap **Try again**. |
+| **This is not an encrypted message** | You scanned or pasted something else. Scan the QR code that the offline phone shows after **Create QR code**. |
+| **This is a public key, not a message** | Public keys are exchanged face to face, not through Relay. |
+| **The camera is off for this app** | Allow the camera for Relay in the phone's settings. |
+| The person isn't in the list | Relay shows people from your Telegram chats and contacts, but not groups, channels or bots. Write to the person once in the official Telegram app. |
+| A message is missing | Relay looks through the 100 latest messages in the chat and shows only the encrypted ones. |
+
 ### Questions
 
 **What if I lose the phone?**
@@ -217,6 +264,9 @@ No. Keys can't leave the phone where they were created. Create new ones on the n
 
 **Can I change my PIN or fingerprint?**
 You can change them. Just don't turn the screen lock *off*.
+
+**Can I use Signal instead of Telegram?**
+Not in Relay yet.
 
 **Can I write to several people at once?**
 No. Each message is made for one contact.
@@ -257,6 +307,7 @@ cd PoorMansHSM
 dotnet test tests/PoorMansHSM.Domain.Tests
 dotnet test tests/PoorMansHSM.Infrastructure.Tests
 dotnet test tests/PoorMansHSM.Maui.Tests
+dotnet test tests/PoorMansHSM.Relay.Tests
 
 # Windows program (on Windows)
 dotnet run --project TestApplicationForHSM
