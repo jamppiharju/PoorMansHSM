@@ -119,7 +119,11 @@
                 return;
             }
 
-            _messages = [.. await Telegram.GetMessagesAsync(_person)];
+            var loaded = await Telegram.GetMessagesAsync(_person);
+
+            // Keep messages that arrived while loading. Message numbers always increase.
+            var newestId = loaded.Select(message => message.Id).DefaultIfEmpty().Max();
+            _messages = [.. loaded, .. (_messages ?? []).Where(message => message.Id > newestId)];
         }
         catch (RelayException ex)
         {
@@ -207,7 +211,6 @@
 
     private void OnMessageReceived(TelegramMessage message) => _ = InvokeAsync(() =>
     {
-        // While loading, the message is part of what is loaded or arrives with the next load
         if (message.PersonId == PersonId)
         {
             Add(message);
