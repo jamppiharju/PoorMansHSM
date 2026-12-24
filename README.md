@@ -45,6 +45,8 @@ The solution follows a clean architecture pattern with the following projects:
   - `WriteMessagePage` - Write a message to a contact
   - `SealedMessagePage` - QR code with the encrypted message
   - `OnlinePage` - Replaces the app while the phone is online
+  - `LockPage` - Replaces the app until the user unlocks
+  - `SettingsPage` - Paranoia level and how long messages are kept
   - `AndroidNetworkGuard` - Follows the phone's network connections
   - `KeyPage` - Public key QR code, sharing and deletion
   - `MessagePage` - Decrypted message, protected from screenshots
@@ -146,9 +148,27 @@ Phones exchange everything by scanning each other's screens. No network is neede
 
 Compare names in person: a contact is whoever showed you the code. A message does not prove who wrote it, because anyone with the public key can write to it.
 
+### Unlocking the app
+
+The app asks for fingerprint, face or screen lock when it opens and every time you come back to it. Leaving the app closes whatever it showed, including an unsent draft. Decrypting a message always asks again.
+
 ### The phone must be offline
 
-The app has no internet permission, so Android does not let it send anything itself. If the phone still gets a network that offers internet (Wi-Fi, mobile data or a shared connection), the app closes whatever it shows, including an unsent draft, and refuses to create keys, decrypt or encrypt until the phone is offline again. Keys and contacts are never deleted by this. The check runs while the app is open. It can't tell whether the phone was online while the app was closed.
+The app has no internet permission, so Android does not let it send anything itself. It also refuses to work while Wi-Fi is switched on, there is an active SIM or eSIM, or any network offers internet. What else happens is chosen under **Settings**, **Paranoia level**:
+
+1. Lock the app and delete nothing (default)
+2. Lock and delete all messages
+3. Lock and delete all messages, keys and contacts. This can't be undone.
+
+The check runs while the app is running and when it is opened. It can't tell whether the phone was online while the app was closed.
+
+### Kept messages
+
+**Settings**, **Keep messages** decides if a message is deleted immediately after reading (default), after 2 hours or after 24 hours. Only the encrypted text is kept. Messages do not show who sent them, so the setting applies to all. If the app is not running when the time is up, the message is deleted the next time the app opens.
+
+### Test version
+
+The test version has a switch that turns off the Wi-Fi and SIM check, so the app can be tried on ordinary phones. It is included in Debug builds and in Release builds made with `-p:TestVersion=true`, which are named "PoorMansHSM TEST". Don't use it for real keys.
 
 ---
 
@@ -235,7 +255,7 @@ The page also shows whether the key is locked and stored in secure hardware, and
 
 1. Tap **"Scan QR code"** and point the camera at the encrypted message, or copy the message text (`alias:encryptedDataBase64`) and tap **"Paste"**
 2. Unlock with fingerprint, face or screen lock
-3. Read the message. It is hidden when you leave the app, is never saved, and can't be captured in a screenshot.
+3. Read the message. It is hidden when you leave the app, is only kept if you chose that in the settings, and can't be captured in a screenshot.
 
 ### Complete Flow Diagram
 

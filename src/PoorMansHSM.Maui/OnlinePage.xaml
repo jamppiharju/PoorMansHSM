@@ -4,7 +4,7 @@
              x:Class="PoorMansHSM.Maui.OnlinePage"
              Title="Locked">
 
-    <VerticalStackLayout Padding="32" Spacing="16" VerticalOptions="Center">
+    <VerticalStackLayout x:Name="PageLayout" Padding="32" Spacing="16" VerticalOptions="Center">
         <Label Text="Locked: this phone is not offline"
                SemanticProperties.HeadingLevel="Level1"
                FontSize="26"

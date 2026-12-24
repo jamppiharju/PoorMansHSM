@@ -11,7 +11,7 @@
     </ContentPage.ToolbarItems>
 
     <ScrollView>
-        <VerticalStackLayout Padding="20,24" Spacing="12">
+        <VerticalStackLayout x:Name="PageLayout" Padding="20,24" Spacing="12">
 
             <Label Text="Read a message"
                    SemanticProperties.HeadingLevel="Level1"

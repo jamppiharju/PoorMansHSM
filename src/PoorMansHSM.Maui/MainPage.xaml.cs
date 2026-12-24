@@ -51,6 +51,10 @@ public partial class MainPage : ContentPage, IQueryAttributable
 		_messageStore = messageStore;
 		_databaseInitializer = databaseInitializer;
 
+#if TEST_VERSION
+		PageLayout.Insert(0, ConnectionCheckSwitch.CreateWarning());
+#endif
+
 		_expiryTimer = Dispatcher.CreateTimer();
 		_expiryTimer.Interval = TimeSpan.FromSeconds(20);
 		_expiryTimer.Tick += async (_, _) => await TryRefreshMessagesAsync();

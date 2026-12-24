@@ -41,8 +41,6 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 	protected override void OnAppearing()
 	{
 		base.OnAppearing();
-		ScreenPrivacy.SetScreenshotsBlocked(true);
-
 		// The page's own Window property is not set yet at this point
 		_window = Application.Current!.Windows[0];
 		_window.Stopped += OnAppLeft;
@@ -52,7 +50,6 @@ public partial class MessagePage : ContentPage, IQueryAttributable
 	{
 		base.OnDisappearing();
 		MessageLabel.Text = string.Empty;
-		ScreenPrivacy.SetScreenshotsBlocked(false);
 
 		if (_window != null)
 			_window.Stopped -= OnAppLeft;

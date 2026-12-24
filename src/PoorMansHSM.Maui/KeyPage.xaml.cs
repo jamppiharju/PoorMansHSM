@@ -1,5 +1,6 @@
 using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Domain.Interfaces;
+using PoorMansHSM.Maui.Platforms.Android;
 
 namespace PoorMansHSM.Maui;
 
@@ -19,6 +20,18 @@ public partial class KeyPage : ContentPage, IQueryAttributable
 	}
 
 	private string PublicKeyText => $"{_key.Alias}:{_key.PublicKey}";
+
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		ScreenPrivacy.SetScreenshotsBlocked(false);
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		ScreenPrivacy.SetScreenshotsBlocked(true);
+	}
 
 	public async void ApplyQueryAttributes(IDictionary<string, object> query)
 	{

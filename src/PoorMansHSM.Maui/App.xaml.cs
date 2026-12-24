@@ -1,6 +1,7 @@
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Infrastructure.Services;
 using PoorMansHSM.Maui.Platforms.Android;
+using PoorMansHSM.Maui.Platforms.Android.Services;
 
 namespace PoorMansHSM.Maui;
 
@@ -10,6 +11,8 @@ public partial class App : Application
 	private readonly ConnectionResponder _connectionResponder;
 	private Window? _window;
 	private bool _isStopped;
+	private bool _isActive;
+	private bool _isUnlocked;
 	private bool _pagesAreOutdated;
 	private string? _deletionNotice;
 
@@ -35,12 +38,30 @@ public partial class App : Application
 
 	protected override Window CreateWindow(IActivationState? activationState)
 	{
-		_window = new Window(_networkGuard.Risk == ConnectionRisk.None ? new AppShell() : CreateOnlinePage());
+		_window = new Window();
 		_isStopped = false;
-		_window.Stopped += (_, _) => _isStopped = true;
+		_isActive = false;
+		_isUnlocked = false;
+		ShowRightPage();
+
+		_window.Activated += (_, _) =>
+		{
+			_isActive = true;
+			(_window.Page as LockPage)?.AskOnce();
+		};
+		_window.Deactivated += (_, _) => _isActive = false;
+		_window.Stopped += (_, _) =>
+		{
+			_isStopped = true;
+
+			// Before Android 11 the unlock prompt itself can cover the app
+			if (OperatingSystem.IsAndroidVersionAtLeast(30) || !UnlockPrompt.IsShowing)
+				_isUnlocked = false;
+		};
 		_window.Resumed += (_, _) =>
 		{
 			_isStopped = false;
+			ShowRightPage(); // At once, so that the old page is never seen
 			CheckConnection();
 		};
 		return _window;
@@ -54,7 +75,7 @@ public partial class App : Application
 		if (_networkGuard.Risk != ConnectionRisk.None)
 			Task.Run(RespondAsync);
 
-		MainThread.BeginInvokeOnMainThread(ShowOrHideApp);
+		MainThread.BeginInvokeOnMainThread(ShowRightPage);
 	}
 
 	private async Task RespondAsync()
@@ -87,9 +108,9 @@ public partial class App : Application
 	}
 
 	/// <summary>
-	/// Replaces all pages, so that nothing they showed is left after a connection
+	/// Replaces all pages when the phone goes online or the app is locked, so that nothing they showed is left
 	/// </summary>
-	private void ShowOrHideApp()
+	private void ShowRightPage()
 	{
 		var risk = _networkGuard.Risk;
 		_pagesAreOutdated |= risk != ConnectionRisk.None;
@@ -98,22 +119,34 @@ public partial class App : Application
 		if (_window == null || _isStopped)
 			return;
 
-		if (risk == ConnectionRisk.None)
+		if (risk != ConnectionRisk.None)
 		{
-			if (_pagesAreOutdated)
-				_window.Page = new AppShell();
-			_pagesAreOutdated = false;
-		}
-		else if (_window.Page is OnlinePage page)
+			var page = _window.Page as OnlinePage ?? new OnlinePage();
 			page.Show(risk, _deletionNotice);
-		else
-			_window.Page = CreateOnlinePage();
+			SetPage(page);
+		}
+		else if (!_isUnlocked && UnlockPrompt.HasScreenLock)
+		{
+			SetPage(_window.Page as LockPage ?? new LockPage(OnUnlocked));
+			if (_isActive)
+				((LockPage)_window.Page!).AskOnce();
+		}
+		else if (_window.Page is not AppShell || _pagesAreOutdated)
+		{
+			_pagesAreOutdated = false;
+			SetPage(new AppShell());
+		}
 	}
 
-	private OnlinePage CreateOnlinePage()
+	private void SetPage(Page page)
 	{
-		var page = new OnlinePage();
-		page.Show(_networkGuard.Risk, _deletionNotice);
-		return page;
+		if (_window!.Page != page)
+			_window.Page = page;
+	}
+
+	private void OnUnlocked()
+	{
+		_isUnlocked = true;
+		ShowRightPage();
 	}
 }

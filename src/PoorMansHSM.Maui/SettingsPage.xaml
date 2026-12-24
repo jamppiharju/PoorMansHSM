@@ -5,7 +5,7 @@
              Title="Settings">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20,24" Spacing="8">
+        <VerticalStackLayout x:Name="PageLayout" Padding="20,24" Spacing="8">
 
             <Label Text="Paranoia level"
                    SemanticProperties.HeadingLevel="Level1"

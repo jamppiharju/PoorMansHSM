@@ -2,7 +2,6 @@ using System.Text;
 using PoorMansHSM.Domain;
 using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Domain.Interfaces;
-using PoorMansHSM.Maui.Platforms.Android;
 using Contact = PoorMansHSM.Domain.Entities.Contact;
 
 namespace PoorMansHSM.Maui;
@@ -31,18 +30,6 @@ public partial class WriteMessagePage : ContentPage, IQueryAttributable
 		_maxBytes = PublicKeyCipher.GetMaxMessageBytes(contact.PublicKey);
 		NameLabel.Text = $"To {contact.Name}";
 		ShowLength();
-	}
-
-	protected override void OnAppearing()
-	{
-		base.OnAppearing();
-		ScreenPrivacy.SetScreenshotsBlocked(true);
-	}
-
-	protected override void OnDisappearing()
-	{
-		base.OnDisappearing();
-		ScreenPrivacy.SetScreenshotsBlocked(false);
 	}
 
 	private void OnMessageChanged(object sender, TextChangedEventArgs e) => ShowLength();

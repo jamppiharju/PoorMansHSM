@@ -93,13 +93,13 @@ public class AndroidSecureKeyStore : ISecureKeyStore
             {
                 // The unlock is tied to this one decryption
                 cipher.Init(CipherMode.DecryptMode, privateKey);
-                await UnlockPrompt.ShowAsync(alias, cipher);
+                await UnlockPrompt.ShowAsync("Unlock to read the message", $"Key: {alias}", cipher);
             }
             else
             {
                 // Keys from earlier versions have no lock of their own, so the app asks instead
                 if (requiresUnlock || UnlockPrompt.HasScreenLock)
-                    await UnlockPrompt.ShowAsync(alias, cipher: null);
+                    await UnlockPrompt.ShowAsync("Unlock to read the message", $"Key: {alias}", cipher: null);
                 cipher.Init(CipherMode.DecryptMode, privateKey);
             }
 

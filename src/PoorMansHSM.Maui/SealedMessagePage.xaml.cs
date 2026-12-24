@@ -1,3 +1,5 @@
+using PoorMansHSM.Maui.Platforms.Android;
+
 namespace PoorMansHSM.Maui;
 
 /// <summary>
@@ -13,6 +15,18 @@ public partial class SealedMessagePage : ContentPage, IQueryAttributable
 	public SealedMessagePage()
 	{
 		InitializeComponent();
+	}
+
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		ScreenPrivacy.SetScreenshotsBlocked(false);
+	}
+
+	protected override void OnDisappearing()
+	{
+		base.OnDisappearing();
+		ScreenPrivacy.SetScreenshotsBlocked(true);
 	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)

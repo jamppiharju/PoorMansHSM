@@ -57,10 +57,29 @@ public sealed class AndroidNetworkGuard : ConnectivityManager.NetworkCallback, I
 
     public event EventHandler? Changed;
 
+#if TEST_VERSION
+    /// <summary>
+    /// Makes the app act as if the phone is offline
+    /// </summary>
+    public bool IsCheckDisabled
+    {
+        get => Preferences.Default.Get(nameof(IsCheckDisabled), false);
+        set
+        {
+            Preferences.Default.Set(nameof(IsCheckDisabled), value);
+            CheckForChange();
+        }
+    }
+#endif
+
     public ConnectionRisk Risk
     {
         get
         {
+#if TEST_VERSION
+            if (IsCheckDisabled)
+                return ConnectionRisk.None;
+#endif
             var risk = ConnectionRisk.None;
             lock (_lock)
             {

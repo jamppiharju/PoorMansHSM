@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="PoorMansHSM.Maui.LockPage"
+             Title="Locked">
+
+    <VerticalStackLayout Padding="32" Spacing="24" VerticalOptions="Center">
+        <Label Text="Poor Man's HSM"
+               SemanticProperties.HeadingLevel="Level1"
+               FontSize="26"
+               FontFamily="OpenSansSemibold"
+               HorizontalTextAlignment="Center" />
+        <Button Text="Unlock" Clicked="OnUnlockClicked" FontSize="18" HeightRequest="60" />
+        <Label x:Name="ErrorLabel" Style="{StaticResource SecondaryText}" HorizontalTextAlignment="Center" />
+    </VerticalStackLayout>
+
+</ContentPage>

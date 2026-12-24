@@ -12,6 +12,9 @@ public partial class OnlinePage : ContentPage
 	public OnlinePage()
 	{
 		InitializeComponent();
+#if TEST_VERSION
+		PageLayout.Add(new ConnectionCheckSwitch());
+#endif
 	}
 
 	public void Show(ConnectionRisk risk, string? deletionNotice)

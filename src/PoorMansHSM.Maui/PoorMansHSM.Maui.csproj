@@ -14,8 +14,12 @@
     <ApplicationId>com.poormanshsm.maui</ApplicationId>
     <ApplicationIdGuid>2029c4a1-c819-4b64-98fa-1595a36cc74e</ApplicationIdGuid>
     <!-- Versions -->
-    <ApplicationDisplayVersion>1.2</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>1.3</ApplicationDisplayVersion>
+    <ApplicationVersion>4</ApplicationVersion>
+    <!-- Test version: adds a switch that turns off the connection check. Always on in Debug, never on by default in Release. -->
+    <TestVersion Condition="'$(TestVersion)' == '' and '$(Configuration)' == 'Debug'">true</TestVersion>
+    <DefineConstants Condition="'$(TestVersion)' == 'true'">$(DefineConstants);TEST_VERSION</DefineConstants>
+    <ApplicationTitle Condition="'$(TestVersion)' == 'true'">PoorMansHSM TEST</ApplicationTitle>
     <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">23.0</SupportedOSPlatformVersion>
   </PropertyGroup>
   <ItemGroup>

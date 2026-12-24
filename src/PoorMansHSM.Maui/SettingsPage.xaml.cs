@@ -20,6 +20,10 @@ public partial class SettingsPage : ContentPage
 		AddChoice(RetentionButtons, MessageRetention.TwoHours, "2 hours");
 		AddChoice(RetentionButtons, MessageRetention.OneDay, "24 hours");
 		Select(RetentionButtons, _settings.MessageRetention);
+
+#if TEST_VERSION
+		PageLayout.Add(new ConnectionCheckSwitch());
+#endif
 	}
 
 	private void AddChoice<T>(VerticalStackLayout group, T value, string text) where T : struct, Enum
