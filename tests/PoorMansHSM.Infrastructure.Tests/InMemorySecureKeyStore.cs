@@ -21,9 +21,22 @@ internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
     /// </summary>
     public bool UserCancelsUnlock { get; set; }
 
+    /// <summary>
+    /// Runs while a key is being created
+    /// </summary>
+    public Action? OnGenerate { get; set; }
+
+    public List<string> DeletedAliases { get; } = new();
+
+    /// <summary>
+    /// Runs while the user unlocks a key
+    /// </summary>
+    public Action? OnUnlock { get; set; }
+
     public Task<string> GenerateKeyPairAsync(string alias)
     {
         _keys[alias] = RSA.Create(2048);
+        OnGenerate?.Invoke();
         return Task.FromResult(ExportPublicKey(alias));
     }
 
@@ -31,6 +44,7 @@ internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
     {
         if (UserCancelsUnlock)
             throw new OperationCanceledException();
+        OnUnlock?.Invoke();
 
         var decrypted = _keys[alias].Decrypt(Convert.FromBase64String(encryptedData), RSAEncryptionPadding.OaepSHA1);
         return Task.FromResult(Encoding.UTF8.GetString(decrypted));
@@ -47,6 +61,7 @@ internal sealed class InMemorySecureKeyStore : ISecureKeyStore, IDisposable
     public Task DeleteKeyAsync(string alias)
     {
         _keys.Remove(alias);
+        DeletedAliases.Add(alias);
         return Task.CompletedTask;
     }
 

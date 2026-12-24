@@ -1,10 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using PoorMansHSM.Domain;
 using PoorMansHSM.Domain.Entities;
 using PoorMansHSM.Domain.Interfaces;
 using PoorMansHSM.Infrastructure.Data;
-using System.Security.Cryptography;
-using System.Text;
 
 namespace PoorMansHSM.Infrastructure.Services;
 
@@ -15,17 +14,20 @@ public class SecureCryptoService : ICryptoService
 {
     private readonly HsmDbContext _context;
     private readonly ISecureKeyStore _secureKeyStore;
+    private readonly INetworkGuard _networkGuard;
     private readonly ISecurityAuditLogger _auditLogger;
     private readonly ILogger<SecureCryptoService> _logger;
 
     public SecureCryptoService(
         HsmDbContext context,
         ISecureKeyStore secureKeyStore,
+        INetworkGuard networkGuard,
         ISecurityAuditLogger auditLogger,
         ILogger<SecureCryptoService> logger)
     {
         _context = context;
         _secureKeyStore = secureKeyStore;
+        _networkGuard = networkGuard;
         _auditLogger = auditLogger;
         _logger = logger;
     }
@@ -35,6 +37,7 @@ public class SecureCryptoService : ICryptoService
         try
         {
             _logger.LogInformation("Generating key pair for alias: {Alias}", alias);
+            _networkGuard.EnsureOffline();
 
             // Check if alias already exists
             var existing = await _context.KeyPairs.FirstOrDefaultAsync(kp => kp.Alias == alias);
@@ -45,6 +48,13 @@ public class SecureCryptoService : ICryptoService
 
             // Generate key in Android Keystore (hardware-backed)
             var publicKey = await _secureKeyStore.GenerateKeyPairAsync(alias);
+
+            // Creating a key takes a while. A key made after a connection must not survive the deletion.
+            if (_networkGuard.Risk != ConnectionRisk.None)
+            {
+                await _secureKeyStore.DeleteKeyAsync(alias);
+                throw new DeviceOnlineException();
+            }
 
             // Store metadata only (not the private key) in database
             var keyPair = new KeyPair
@@ -113,6 +123,7 @@ public class SecureCryptoService : ICryptoService
         try
         {
             _logger.LogInformation("Decrypting data with alias: {Alias}", alias);
+            _networkGuard.EnsureOffline();
 
             // Verify key exists in database
             var keyPair = await GetKeyPairByAliasAsync(alias);
@@ -123,6 +134,9 @@ public class SecureCryptoService : ICryptoService
 
             // Decrypt using Android Keystore
             var decryptedData = await _secureKeyStore.DecryptAsync(alias, encryptedData);
+
+            // The phone may have connected while the user was unlocking
+            _networkGuard.EnsureOffline();
 
             // Update last used timestamp
             keyPair.LastUsedAt = DateTime.UtcNow;
@@ -153,19 +167,12 @@ public class SecureCryptoService : ICryptoService
                 throw new KeyNotFoundException($"Key pair with alias '{alias}' not found");
             }
 
-            // For encryption, we can use the public key from our database
-            // Use OAEP with SHA-1 for compatibility with Android Keystore decryption
-            // Android Keystore only supports SHA-1 for MGF1 in OAEP padding
-            using var rsa = RSA.Create();
-            rsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(keyPair.PublicKey), out _);
-
-            var dataBytes = Encoding.UTF8.GetBytes(data);
-            var encryptedBytes = rsa.Encrypt(dataBytes, RSAEncryptionPadding.OaepSHA1);
+            var encryptedData = PublicKeyCipher.Encrypt(keyPair.PublicKey, data);
 
             await _auditLogger.LogKeyAccessAsync(alias, "Encrypt", true);
             _logger.LogInformation("Successfully encrypted data with alias: {Alias}", alias);
 
-            return Convert.ToBase64String(encryptedBytes);
+            return encryptedData;
         }
         catch (Exception ex)
         {
@@ -186,6 +193,9 @@ public class SecureCryptoService : ICryptoService
 
             // Delete from Android Keystore
             await _secureKeyStore.DeleteKeyAsync(alias);
+
+            // Can't be read without the key
+            await _context.SavedMessages.Where(m => m.KeyAlias == alias).ExecuteDeleteAsync();
 
             // Delete from database
             var keyPair = await _context.KeyPairs.FirstOrDefaultAsync(kp => kp.Alias == alias);

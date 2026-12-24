@@ -13,7 +13,8 @@
         </ScrollView>
 
         <VerticalStackLayout Grid.Row="2" Spacing="12">
-            <Label Text="The message is hidden when you leave the app, and is not saved."
+            <Label x:Name="RetentionLabel"
+                   Text="The message is hidden when you leave the app, and is not saved."
                    Style="{StaticResource SecondaryText}"
                    HorizontalTextAlignment="Center" />
             <Button Text="Hide message" Clicked="OnHideClicked" HeightRequest="48" />
@@ -21,6 +22,12 @@
                     Text="Copy"
                     Clicked="OnCopyClicked"
                     Style="{StaticResource SecondaryButton}"
+                    HeightRequest="48" />
+            <Button x:Name="DeleteButton"
+                    Text="Delete now"
+                    IsVisible="False"
+                    Clicked="OnDeleteClicked"
+                    Style="{StaticResource DangerButton}"
                     HeightRequest="48" />
         </VerticalStackLayout>
 

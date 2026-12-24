@@ -20,14 +20,23 @@ internal static class UnlockPrompt
         ((KeyguardManager)Platform.AppContext.GetSystemService(Context.KeyguardService)!).IsDeviceSecure;
 
     /// <summary>
+    /// True while Android asks the user to unlock
+    /// </summary>
+    public static bool IsShowing { get; private set; }
+
+    /// <summary>
     /// Completes when the user has unlocked
     /// </summary>
     /// <param name="cipher">Cipher that the unlock authorizes, or null to unlock for a short time. Requires Android 11.</param>
     /// <exception cref="OperationCanceledException">The user dismissed the prompt</exception>
-    public static Task ShowAsync(string alias, Cipher? cipher) => MainThread.InvokeOnMainThreadAsync(() =>
+    public static Task ShowAsync(string title, string? subtitle, Cipher? cipher) => MainThread.InvokeOnMainThreadAsync(async () =>
     {
         if (Platform.CurrentActivity is not FragmentActivity activity)
             throw new InvalidOperationException("The app must be open to unlock a key");
+
+        // Android would ignore the request without telling
+        if (activity.SupportFragmentManager.IsStateSaved)
+            throw new OperationCanceledException();
 
         // Strong biometrics can't be combined with the screen lock before Android 11
         var biometric = OperatingSystem.IsAndroidVersionAtLeast(30)
@@ -35,19 +44,27 @@ internal static class UnlockPrompt
             : BiometricManager.Authenticators.BiometricWeak;
 
         var info = new BiometricPrompt.PromptInfo.Builder()
-            .SetTitle("Unlock to read the message")
-            .SetSubtitle($"Key: {alias}")
+            .SetTitle(title)
+            .SetSubtitle(subtitle)
             .SetAllowedAuthenticators(biometric | BiometricManager.Authenticators.DeviceCredential)
             .Build();
 
         var callback = new Callback();
         var prompt = new BiometricPrompt(activity, ContextCompat.GetMainExecutor(activity)!, callback);
-        if (cipher != null)
-            prompt.Authenticate(info, new BiometricPrompt.CryptoObject(cipher));
-        else
-            prompt.Authenticate(info);
+        IsShowing = true;
+        try
+        {
+            if (cipher != null)
+                prompt.Authenticate(info, new BiometricPrompt.CryptoObject(cipher));
+            else
+                prompt.Authenticate(info);
 
-        return callback.Result;
+            await callback.Result;
+        }
+        finally
+        {
+            IsShowing = false;
+        }
     });
 
     private sealed class Callback : BiometricPrompt.AuthenticationCallback
